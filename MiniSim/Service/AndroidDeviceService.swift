@@ -12,14 +12,19 @@ class AndroidDeviceService: DeviceServiceCommon {
   func deleteDevice() throws {
     Thread.assertBackgroundThread()
     let avdPath = try ADB.getAvdPath()
-    let adbPath = try ADB.getAdbPath()
     if device.booted {
-      guard let deviceId = device.identifier else {
-        throw DeviceError.deviceNotFound
-      }
-      try shell.execute(command: "\(adbPath) -s \(deviceId) emu kill")
+      try shutdownDevice()
     }
     try shell.execute(command: "\(avdPath) delete avd -n \"\(device.name)\"")
+  }
+
+  func shutdownDevice() throws {
+    Thread.assertBackgroundThread()
+    guard let deviceId = device.identifier, !deviceId.isEmpty else {
+      throw DeviceError.deviceNotFound
+    }
+    let adbPath = try ADB.getAdbPath()
+    try shell.execute(command: adbPath, arguments: ["-s", deviceId, "emu", "kill"])
   }
 
   func launchDevice(additionalArgs: [String] = []) throws {

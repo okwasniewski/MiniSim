@@ -7,6 +7,7 @@ protocol DeviceServiceCommon {
   var device: Device { get }
 
   func deleteDevice() throws
+  func shutdownDevice() throws
   func launchDevice(additionalArgs: [String]) throws
   func focusDevice()
 }
@@ -18,6 +19,10 @@ extension Device {
 
   func delete() throws {
     try deviceService.deleteDevice()
+  }
+
+  func shutdown() throws {
+    try deviceService.shutdownDevice()
   }
 
   func focus() {

@@ -43,6 +43,8 @@ class ActionFactoryTests: XCTestCase {
         XCTAssertTrue(action is UnsupportedAction)
       case .delete:
         XCTAssertTrue(action is DeleteAction)
+      case .shutdown:
+        XCTAssertTrue(action is ShutdownAction)
       case .customCommand:
         XCTAssertTrue(action is CustomCommandAction)
       case .logcat:
@@ -72,6 +74,8 @@ class ActionFactoryTests: XCTestCase {
         XCTAssertTrue(action is ColdBootCommand)
       case .delete:
         XCTAssertTrue(action is DeleteAction)
+      case .shutdown:
+        XCTAssertTrue(action is ShutdownAction)
       case .upload:
         XCTAssertTrue(action is UploadToSimulatorFilesAction)
       case .localFiles:
