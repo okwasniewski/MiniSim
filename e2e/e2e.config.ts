@@ -10,9 +10,9 @@ export default {
         // Built by `pnpm build:app`.
         appPath: '../build/Build/Products/Debug/MiniSim.app',
         bundleId: 'com.oskarkwasniewski.MiniSim',
-        // MiniSim only opens a window during onboarding, and the engine cannot
-        // reset UserDefaults, so every launch overrides the stored flag.
-        launchArguments: { isOnboardingFinished: 'NO' },
+        // The engine cannot reset UserDefaults or reach the status bar menu, so
+        // every launch forces onboarding and opens Settings next to it.
+        launchArguments: { isOnboardingFinished: 'NO', showSettings: 'YES' },
       },
     },
   ],

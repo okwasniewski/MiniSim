@@ -45,7 +45,8 @@ pnpm test:e2e    # or: pnpm exec e2e run tests/onboarding.e2e.ts:18
 
 - The terminal that runs the tests needs Accessibility and Screen Recording permissions, and the screen must be unlocked.
 - Quit any running MiniSim first, the app runs one copy at a time.
-- MiniSim only opens a window during onboarding, so the config launches it with `-isOnboardingFinished NO`.
+- MiniSim only opens a window during onboarding, so the config launches it with `-isOnboardingFinished NO`,
+  plus `-showSettings YES` to open Settings. Each suite activates its own window in `beforeEach`.
   The status bar menu is not reachable by the engine yet.
 - The app reads and writes the real `com.oskarkwasniewski.MiniSim` defaults, so keep tests from changing preferences.
 - Read `pnpm exec e2e guide writing-tests` before adding a test.

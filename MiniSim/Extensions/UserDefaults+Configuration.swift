@@ -17,6 +17,8 @@ extension UserDefaults {
         static let enableAndroidEmulators = "enableAndroidEmulators"
         static let preferedTerminal = "preferedTerminal"
         static let menuImage = "menuImage"
+        // Never stored: passed as `-showSettings YES` to open Settings at launch.
+        static let showSettings = "showSettings"
     }
 
     @objc public dynamic var androidHome: String? {

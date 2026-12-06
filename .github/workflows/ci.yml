@@ -79,7 +79,7 @@ jobs:
       - name: Set up Xcode
         uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: 16
+          xcode-version: latest-stable
       - name: Set up pnpm
         uses: pnpm/action-setup@v4
         with:
