@@ -90,8 +90,21 @@ class CustomCommandServiceTests: XCTestCase {
   }
 
   func testRunCustomCommandIOS() {
-    let device = Device(name: "TestDevice", version: "15.0", identifier: "test-id", booted: true, platform: .ios, type: .virtual)
-    let command = Command(name: "TestCommand", command: "$xcrun_path $uuid $device_name", icon: "icon", platform: .ios, needBootedDevice: true)
+    let device = Device(
+      name: "TestDevice",
+      version: "15.0",
+      identifier: "test-id",
+      booted: true,
+      platform: .ios,
+      type: .virtual
+    )
+    let command = Command(
+      name: "TestCommand",
+      command: "$xcrun_path $uuid $device_name",
+      icon: "icon",
+      platform: .ios,
+      needBootedDevice: true
+    )
 
     XCTAssertNoThrow(try CustomCommandService.runCustomCommand(device, command: command))
 
@@ -100,8 +113,21 @@ class CustomCommandServiceTests: XCTestCase {
   }
 
   func testRunCustomCommandAndroid() throws {
-    let device = Device(name: "TestDevice", version: "11", identifier: "test-id", booted: true, platform: .android, type: .physical)
-    let command = Command(name: "TestCommand", command: "$adb_path $adb_id $android_home_path $device_name", icon: "icon", platform: .android, needBootedDevice: true)
+    let device = Device(
+      name: "TestDevice",
+      version: "11",
+      identifier: "test-id",
+      booted: true,
+      platform: .android,
+      type: .physical
+    )
+    let command = Command(
+      name: "TestCommand",
+      command: "$adb_path $adb_id $android_home_path $device_name",
+      icon: "icon",
+      platform: .android,
+      needBootedDevice: true
+    )
 
     XCTAssertNoThrow(try CustomCommandService.runCustomCommand(device, command: command))
 
@@ -110,9 +136,22 @@ class CustomCommandServiceTests: XCTestCase {
   }
 
   func testRunCustomCommandError() {
-    let device = Device(name: "TestDevice", version: "15.0", identifier: "test-id", booted: true, platform: .ios, type: .virtual)
-    let command = Command(name: "TestCommand", command: "invalid_command", icon: "icon", platform: .ios, needBootedDevice: true)
-    shellStub.mockedExecute = { _, _, _ in
+    let device = Device(
+      name: "TestDevice",
+      version: "15.0",
+      identifier: "test-id",
+      booted: true,
+      platform: .ios,
+      type: .virtual
+    )
+    let command = Command(
+      name: "TestCommand",
+      command: "invalid_command",
+      icon: "icon",
+      platform: .ios,
+      needBootedDevice: true
+    )
+    shellStub.mockedExecute = { _, _ in
       throw NSError(domain: "TestError", code: 1, userInfo: nil)
     }
 

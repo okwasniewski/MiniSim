@@ -27,7 +27,7 @@ class AccessibilityElementTests: XCTestCase {
     func testForceFocus() {
         let expectation = self.expectation(description: "Force focus completed")
 
-        shellStub.mockedExecute = { _, _, _ in
+        shellStub.mockedExecute = { _, _ in
           expectation.fulfill()
           return ""
         }

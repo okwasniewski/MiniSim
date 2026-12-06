@@ -22,7 +22,7 @@ class DeviceDiscoveryTests: XCTestCase {
 
   // Android Tests
   func testAndroidDeviceDiscoveryCommands() throws {
-    shellStub.mockedExecute = { command, arguments, _ in
+    shellStub.mockedExecute = { command, arguments in
       if command.hasSuffix("adb") {
         XCTAssertEqual(arguments, ["devices", "-l"])
         return "mock adb output"
@@ -44,7 +44,7 @@ class DeviceDiscoveryTests: XCTestCase {
   // iOS Tests
   func testIOSDeviceDiscoveryCommands() throws {
     var calls: [[String]] = []
-    shellStub.mockedExecute = { command, arguments, _ in
+    shellStub.mockedExecute = { command, arguments in
       XCTAssertEqual(command, DeviceConstants.xcrun)
       calls.append(arguments)
       return arguments.contains("simctl") ? #"{"devices": {}}"# : ""

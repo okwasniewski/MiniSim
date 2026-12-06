@@ -91,7 +91,6 @@
 		76E4451229D4391000039025 /* Onboarding.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76E4451129D4391000039025 /* Onboarding.swift */; };
 		76E4451429D4403F00039025 /* NSNotificationName.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76E4451329D4403F00039025 /* NSNotificationName.swift */; };
 		76F04A11298A5AE000BF9CA3 /* ADB.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76F04A10298A5AE000BF9CA3 /* ADB.swift */; };
-		76F04A14298A62CF00BF9CA3 /* ShellOut in Frameworks */ = {isa = PBXBuildFile; productRef = 76F04A13298A62CF00BF9CA3 /* ShellOut */; };
 		76F269852A2A376A00424BDA /* CustomCommandError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76F269842A2A376A00424BDA /* CustomCommandError.swift */; };
 		76F269872A2A39D100424BDA /* Variables.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76F269862A2A39D100424BDA /* Variables.swift */; };
 		76F2698A2A2A40F700424BDA /* SectionHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76F269892A2A40F700424BDA /* SectionHeader.swift */; };
@@ -102,7 +101,7 @@
 		7D850183B2E53A3E4F17994A /* StringMatchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A9C6AA804E851167EA01B17 /* StringMatchTests.swift */; };
 		7A9C0F1B2D3E4A5B6C7D8EA1 /* UploadHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A9C0F1B2D3E4A5B6C7D8E9F /* UploadHelpers.swift */; };
 		7A9C0F1B2D3E4A5B6C7D8EA3 /* UploadHelpersTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A9C0F1B2D3E4A5B6C7D8EA2 /* UploadHelpersTests.swift */; };
-		7B1E9F672D3F4B3C9A0D1B22 /* ShellEscapingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B1E9F662D3F4B3C9A0D1B21 /* ShellEscapingTests.swift */; };
+		7B1E9F672D3F4B3C9A0D1B22 /* ShellTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B1E9F662D3F4B3C9A0D1B21 /* ShellTests.swift */; };
 		7C2F0A783E405C4D0B1E2C34 /* DeviceShutdownTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C2F0A773E405C4D0B1E2C33 /* DeviceShutdownTests.swift */; };
 		9B225A9C2C7E360D002620BA /* DeviceType.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B225A9B2C7E360D002620BA /* DeviceType.swift */; };
 /* End PBXBuildFile section */
@@ -209,7 +208,7 @@
 		76F2A9162991B7B6002D4EF6 /* ViewModifiers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewModifiers.swift; sourceTree = "<group>"; };
 		7A9C0F1B2D3E4A5B6C7D8E9F /* UploadHelpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UploadHelpers.swift; sourceTree = "<group>"; };
 		7A9C0F1B2D3E4A5B6C7D8EA2 /* UploadHelpersTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UploadHelpersTests.swift; sourceTree = "<group>"; };
-		7B1E9F662D3F4B3C9A0D1B21 /* ShellEscapingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellEscapingTests.swift; sourceTree = "<group>"; };
+		7B1E9F662D3F4B3C9A0D1B21 /* ShellTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellTests.swift; sourceTree = "<group>"; };
 		7C2F0A773E405C4D0B1E2C33 /* DeviceShutdownTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceShutdownTests.swift; sourceTree = "<group>"; };
 		9B225A9B2C7E360D002620BA /* DeviceType.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceType.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -222,7 +221,6 @@
 				765077C62C46F04A00C7B5F3 /* Settings in Frameworks */,
 				76BF0AD92C8CB3E6003BE568 /* AcknowList in Frameworks */,
 				768F8EC829954C8A00DFBCDB /* Sparkle in Frameworks */,
-				76F04A14298A62CF00BF9CA3 /* ShellOut in Frameworks */,
 				76AC9AF92A0EB50800864A8B /* SymbolPicker in Frameworks */,
 				7630B2702986C0F200D8B57D /* LaunchAtLogin in Frameworks */,
 				763EEB132A26896B008428F1 /* CodeEditor in Frameworks */,
@@ -447,7 +445,7 @@
 				76BF0AF52C90AB03003BE568 /* DeviceDiscoveryTests.swift */,
 				76BF0AF72C90ACF2003BE568 /* ActionExecutorTests.swift */,
 				7A9C0F1B2D3E4A5B6C7D8EA2 /* UploadHelpersTests.swift */,
-				7B1E9F662D3F4B3C9A0D1B21 /* ShellEscapingTests.swift */,
+				7B1E9F662D3F4B3C9A0D1B21 /* ShellTests.swift */,
 				7C2F0A773E405C4D0B1E2C33 /* DeviceShutdownTests.swift */,
 				470EFF3B34FB31AC5A22B024 /* DeviceTests.swift */,
 				6A9C6AA804E851167EA01B17 /* StringMatchTests.swift */,
@@ -494,7 +492,6 @@
 				766BD22C2981628A0042261B /* Sources */,
 				766BD22D2981628A0042261B /* Frameworks */,
 				766BD22E2981628A0042261B /* Resources */,
-				7630B2712986C10400D8B57D /* Copy “Launch at Login Helper” */,
 			);
 			buildRules = (
 			);
@@ -505,7 +502,6 @@
 			packageProductDependencies = (
 				7630B26A2986B4D500D8B57D /* KeyboardShortcuts */,
 				7630B26F2986C0F200D8B57D /* LaunchAtLogin */,
-				76F04A13298A62CF00BF9CA3 /* ShellOut */,
 				768F8EC729954C8A00DFBCDB /* Sparkle */,
 				76AC9AF82A0EB50800864A8B /* SymbolPicker */,
 				763EEB122A26896B008428F1 /* CodeEditor */,
@@ -565,12 +561,11 @@
 			mainGroup = 766BD2272981628A0042261B;
 			packageReferences = (
 				7630B2692986B4D500D8B57D /* XCRemoteSwiftPackageReference "KeyboardShortcuts" */,
-				7630B26E2986C0F200D8B57D /* XCRemoteSwiftPackageReference "LaunchAtLogin" */,
-				76F04A12298A62CF00BF9CA3 /* XCRemoteSwiftPackageReference "ShellOut" */,
+				7630B26E2986C0F200D8B57D /* XCRemoteSwiftPackageReference "LaunchAtLogin-Modern" */,
 				768F8EC629954C8A00DFBCDB /* XCRemoteSwiftPackageReference "Sparkle" */,
 				76AC9AF72A0EB50800864A8B /* XCRemoteSwiftPackageReference "SymbolPicker" */,
 				763EEB112A26896B008428F1 /* XCRemoteSwiftPackageReference "CodeEditor" */,
-				4A7892862AF1A767004D3FC8 /* XCRemoteSwiftPackageReference "SwiftLint" */,
+				4A7892862AF1A767004D3FC8 /* XCRemoteSwiftPackageReference "SwiftLintPlugins" */,
 				76A5C3B72C46E4C40064118A /* XCRemoteSwiftPackageReference "Settings" */,
 				76BF0AD72C8CB3E6003BE568 /* XCRemoteSwiftPackageReference "AcknowList" */,
 			);
@@ -605,28 +600,6 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
-
-/* Begin PBXShellScriptBuildPhase section */
-		7630B2712986C10400D8B57D /* Copy “Launch at Login Helper” */ = {
-			isa = PBXShellScriptBuildPhase;
-			alwaysOutOfDate = 1;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-			);
-			name = "Copy “Launch at Login Helper”";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "\"${BUILT_PRODUCTS_DIR}/LaunchAtLogin_LaunchAtLogin.bundle/Contents/Resources/copy-helper-swiftpm.sh\"\n";
-		};
-/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		766BD22C2981628A0042261B /* Sources */ = {
@@ -717,7 +690,7 @@
 				76BF0AF42C90A74E003BE568 /* AppleUtilsTests.swift in Sources */,
 				76BF0AF82C90ACF2003BE568 /* ActionExecutorTests.swift in Sources */,
 				7A9C0F1B2D3E4A5B6C7D8EA3 /* UploadHelpersTests.swift in Sources */,
-				7B1E9F672D3F4B3C9A0D1B22 /* ShellEscapingTests.swift in Sources */,
+				7B1E9F672D3F4B3C9A0D1B22 /* ShellTests.swift in Sources */,
 				7C2F0A783E405C4D0B1E2C34 /* DeviceShutdownTests.swift in Sources */,
 				76B70F7E2B0D361A009D87A4 /* UserDefaultsTests.swift in Sources */,
 				760DEACE2B0DFB6600253576 /* ShellStub.swift in Sources */,
@@ -733,7 +706,7 @@
 /* Begin PBXTargetDependency section */
 		4A78928A2AF1A9A3004D3FC8 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			productRef = 4A7892892AF1A9A3004D3FC8 /* plugin:SwiftLintPlugin */;
+			productRef = 4A7892892AF1A9A3004D3FC8 /* plugin:SwiftLintBuildToolPlugin */;
 		};
 		76B70F792B0D359D009D87A4 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -742,7 +715,7 @@
 		};
 		76B70F802B0D4F9D009D87A4 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			productRef = 76B70F7F2B0D4F9D009D87A4 /* plugin:SwiftLintPlugin */;
+			productRef = 76B70F7F2B0D4F9D009D87A4 /* plugin:SwiftLintBuildToolPlugin */;
 		};
 /* End PBXTargetDependency section */
 
@@ -800,7 +773,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				LD_RUNPATH_SEARCH_PATHS = "@loader_path/../Frameworks";
-				MACOSX_DEPLOYMENT_TARGET = 11.0;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -857,7 +830,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				LD_RUNPATH_SEARCH_PATHS = "@loader_path/../Frameworks";
-				MACOSX_DEPLOYMENT_TARGET = 11.0;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				SDKROOT = macosx;
@@ -893,7 +866,6 @@
 					"@executable_path/../Frameworks",
 					"@loader_path/../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 12.0;
 				MARKETING_VERSION = 0.10.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.oskarkwasniewski.MiniSim;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -929,7 +901,6 @@
 					"@executable_path/../Frameworks",
 					"@loader_path/../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 12.0;
 				MARKETING_VERSION = 0.10.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.oskarkwasniewski.MiniSim;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -952,7 +923,6 @@
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GENERATE_INFOPLIST_FILE = YES;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MACOSX_DEPLOYMENT_TARGET = 13.0;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = pl.okwasniewski.MiniSimTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -976,7 +946,6 @@
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GENERATE_INFOPLIST_FILE = YES;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MACOSX_DEPLOYMENT_TARGET = 13.0;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = pl.okwasniewski.MiniSimTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -1019,28 +988,28 @@
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
-		4A7892862AF1A767004D3FC8 /* XCRemoteSwiftPackageReference "SwiftLint" */ = {
+		4A7892862AF1A767004D3FC8 /* XCRemoteSwiftPackageReference "SwiftLintPlugins" */ = {
 			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/realm/SwiftLint.git";
+			repositoryURL = "https://github.com/SimplyDanny/SwiftLintPlugins";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 0.54.0;
+				minimumVersion = 0.65.1;
 			};
 		};
 		7630B2692986B4D500D8B57D /* XCRemoteSwiftPackageReference "KeyboardShortcuts" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/sindresorhus/KeyboardShortcuts";
 			requirement = {
-				branch = main;
-				kind = branch;
+				kind = upToNextMajorVersion;
+				minimumVersion = 3.1.0;
 			};
 		};
-		7630B26E2986C0F200D8B57D /* XCRemoteSwiftPackageReference "LaunchAtLogin" */ = {
+		7630B26E2986C0F200D8B57D /* XCRemoteSwiftPackageReference "LaunchAtLogin-Modern" */ = {
 			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/sindresorhus/LaunchAtLogin";
+			repositoryURL = "https://github.com/sindresorhus/LaunchAtLogin-Modern";
 			requirement = {
-				branch = main;
-				kind = branch;
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.1.0;
 			};
 		};
 		763EEB112A26896B008428F1 /* XCRemoteSwiftPackageReference "CodeEditor" */ = {
@@ -1048,7 +1017,7 @@
 			repositoryURL = "https://github.com/ZeeZide/CodeEditor.git";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 1.0.0;
+				minimumVersion = 1.2.6;
 			};
 		};
 		768F8EC629954C8A00DFBCDB /* XCRemoteSwiftPackageReference "Sparkle" */ = {
@@ -1056,15 +1025,15 @@
 			repositoryURL = "https://github.com/sparkle-project/Sparkle";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 2.0.0;
+				minimumVersion = 2.10.1;
 			};
 		};
 		76A5C3B72C46E4C40064118A /* XCRemoteSwiftPackageReference "Settings" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/sindresorhus/Settings";
 			requirement = {
-				branch = main;
-				kind = branch;
+				kind = upToNextMajorVersion;
+				minimumVersion = 3.1.2;
 			};
 		};
 		76AC9AF72A0EB50800864A8B /* XCRemoteSwiftPackageReference "SymbolPicker" */ = {
@@ -1072,7 +1041,7 @@
 			repositoryURL = "https://github.com/xnth97/SymbolPicker.git";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 1.0.0;
+				minimumVersion = 1.6.2;
 			};
 		};
 		76BF0AD72C8CB3E6003BE568 /* XCRemoteSwiftPackageReference "AcknowList" */ = {
@@ -1080,24 +1049,16 @@
 			repositoryURL = "https://github.com/vtourraine/AcknowList";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 3.2.0;
-			};
-		};
-		76F04A12298A62CF00BF9CA3 /* XCRemoteSwiftPackageReference "ShellOut" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/JohnSundell/ShellOut.git";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 2.0.0;
+				minimumVersion = 3.4.3;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		4A7892892AF1A9A3004D3FC8 /* plugin:SwiftLintPlugin */ = {
+		4A7892892AF1A9A3004D3FC8 /* plugin:SwiftLintBuildToolPlugin */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 4A7892862AF1A767004D3FC8 /* XCRemoteSwiftPackageReference "SwiftLint" */;
-			productName = "plugin:SwiftLintPlugin";
+			package = 4A7892862AF1A767004D3FC8 /* XCRemoteSwiftPackageReference "SwiftLintPlugins" */;
+			productName = "plugin:SwiftLintBuildToolPlugin";
 		};
 		7630B26A2986B4D500D8B57D /* KeyboardShortcuts */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -1106,7 +1067,7 @@
 		};
 		7630B26F2986C0F200D8B57D /* LaunchAtLogin */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 7630B26E2986C0F200D8B57D /* XCRemoteSwiftPackageReference "LaunchAtLogin" */;
+			package = 7630B26E2986C0F200D8B57D /* XCRemoteSwiftPackageReference "LaunchAtLogin-Modern" */;
 			productName = LaunchAtLogin;
 		};
 		763EEB122A26896B008428F1 /* CodeEditor */ = {
@@ -1129,20 +1090,15 @@
 			package = 76AC9AF72A0EB50800864A8B /* XCRemoteSwiftPackageReference "SymbolPicker" */;
 			productName = SymbolPicker;
 		};
-		76B70F7F2B0D4F9D009D87A4 /* plugin:SwiftLintPlugin */ = {
+		76B70F7F2B0D4F9D009D87A4 /* plugin:SwiftLintBuildToolPlugin */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 4A7892862AF1A767004D3FC8 /* XCRemoteSwiftPackageReference "SwiftLint" */;
-			productName = "plugin:SwiftLintPlugin";
+			package = 4A7892862AF1A767004D3FC8 /* XCRemoteSwiftPackageReference "SwiftLintPlugins" */;
+			productName = "plugin:SwiftLintBuildToolPlugin";
 		};
 		76BF0AD82C8CB3E6003BE568 /* AcknowList */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 76BF0AD72C8CB3E6003BE568 /* XCRemoteSwiftPackageReference "AcknowList" */;
 			productName = AcknowList;
-		};
-		76F04A13298A62CF00BF9CA3 /* ShellOut */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 76F04A12298A62CF00BF9CA3 /* XCRemoteSwiftPackageReference "ShellOut" */;
-			productName = ShellOut;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

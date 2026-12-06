@@ -26,7 +26,14 @@ final class DeviceShutdownTests: XCTestCase {
   }
 
   private func simulator(identifier: String? = "SIM-UDID-123", booted: Bool = true) -> Device {
-    Device(name: "iPhone 17", version: "iOS 26.0", identifier: identifier, booted: booted, platform: .ios, type: .virtual)
+    Device(
+      name: "iPhone 17",
+      version: "iOS 26.0",
+      identifier: identifier,
+      booted: booted,
+      platform: .ios,
+      type: .virtual
+    )
   }
 
   private func emulator(identifier: String? = "emulator-5554", booted: Bool = true) -> Device {
@@ -53,13 +60,13 @@ final class DeviceShutdownTests: XCTestCase {
   }
 
   func testSimulatorShutdownIgnoresAlreadyShutdownError() {
-    shellStub.mockedExecute = { _, _, _ in throw TestError(errorDescription: DeviceConstants.deviceShutdownError) }
+    shellStub.mockedExecute = { _, _ in throw TestError(errorDescription: DeviceConstants.deviceShutdownError) }
 
     XCTAssertNoThrow(try onBackgroundThread { try self.simulator().shutdown() })
   }
 
   func testSimulatorShutdownRethrowsOtherErrors() {
-    shellStub.mockedExecute = { _, _, _ in throw TestError(errorDescription: "Invalid device") }
+    shellStub.mockedExecute = { _, _ in throw TestError(errorDescription: "Invalid device") }
 
     XCTAssertThrowsError(try onBackgroundThread { try self.simulator().shutdown() }) { error in
       XCTAssertEqual(error.localizedDescription, "Invalid device")
@@ -83,7 +90,7 @@ final class DeviceShutdownTests: XCTestCase {
 
   func testDeletingBootedEmulatorShutsItDownFirst() throws {
     var calls: [[String]] = []
-    shellStub.mockedExecute = { command, arguments, _ in
+    shellStub.mockedExecute = { command, arguments in
       calls.append([command] + arguments)
       return ""
     }

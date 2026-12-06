@@ -53,11 +53,13 @@ pnpm test:e2e    # or: pnpm exec e2e run tests/onboarding.e2e.ts:18
 
 ## Linting
 
-SwiftLint is integrated via SPM. Config in `.swiftlint.yml`.
+SwiftLint runs as a build plugin (`SwiftLintPlugins`). Config in `.swiftlint.yml`.
+CI runs `swiftlint lint --strict` with the version pinned in `Package.resolved`, so
+warnings fail the build.
 
 ```bash
 # Run SwiftLint
-swiftlint
+swiftlint lint --strict
 
 # Auto-fix issues
 swiftlint --fix
@@ -211,12 +213,14 @@ class ADBTests: XCTestCase {
 - Main thread assertions available via `Thread+Asserts.swift`
 
 ## Dependencies (SPM)
+Pin packages to versions (`upToNextMajorVersion`), never branches. Minimum macOS is 13.
 - `KeyboardShortcuts` - Global keyboard shortcuts
-- `LaunchAtLogin` - Login item management
+- `LaunchAtLogin` (LaunchAtLogin-Modern) - Login item management via `SMAppService`
 - `Sparkle` - Auto-updates
-- `ShellOut` - Shell command execution
 - `CodeEditor` - Code editing in preferences
 - `SymbolPicker` - SF Symbol picker
 - `Settings` - Preferences window
 - `AcknowList` - Acknowledgements
-- `SwiftLint` - Linting (build plugin)
+- `SwiftLintPlugins` - Linting (build plugin, prebuilt binary)
+
+Shell commands go through `Shell` (`Process` running `bash -c`), not a package.

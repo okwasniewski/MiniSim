@@ -80,7 +80,7 @@ final class ADBTests: XCTestCase {
   }
 
   func testRunningEmulators() throws {
-    shellStub.mockedExecute = { _, arguments, _ in
+    shellStub.mockedExecute = { _, arguments in
       switch arguments {
       case ["devices"]:
         return """
@@ -109,7 +109,7 @@ final class ADBTests: XCTestCase {
     isA11yOn = ADB.isAccesibilityOn(deviceId: "emulator-5544")
     XCTAssertFalse(isA11yOn)
 
-    shellStub.mockedExecute = { _, _, _ in
+    shellStub.mockedExecute = { _, _ in
       "com.google.android.marvin.talkback/com.google.android.marvin.talkback.TalkBackService"
     }
     isA11yOn = ADB.isAccesibilityOn(deviceId: "emulator-5544")
@@ -140,9 +140,9 @@ final class ADBTests: XCTestCase {
   }
 
   func testPushWithSpacesPassesFullArguments() throws {
-    var calls: [(command: String, arguments: [String], path: String)] = []
-    shellStub.mockedExecute = { command, arguments, path in
-      calls.append((command: command, arguments: arguments, path: path))
+    var calls: [(command: String, arguments: [String])] = []
+    shellStub.mockedExecute = { command, arguments in
+      calls.append((command: command, arguments: arguments))
       return ""
     }
 

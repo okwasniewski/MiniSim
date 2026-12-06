@@ -17,63 +17,7 @@ class DeviceParserTests: XCTestCase {
   }
 
   func testIOSSimulatorParser() throws {
-    let parser = IOSSimulatorParser()
-    let input = """
-        {
-          "devices" : {
-            "com.apple.CoreSimulator.SimRuntime.iOS-17-5" : [
-              {
-                "name" : "iPhone SE (3rd generation)",
-                "udid" : "957C8A2F-4C12-4732-A4E9-37F8FDD35E3B",
-                "state" : "Booted",
-                "deviceTypeIdentifier" : "com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation",
-                "isAvailable" : true
-              },
-              {
-                "name" : "iPhone 15",
-                "udid" : "7B8464FF-956F-405B-B357-8ED4689E5177",
-                "state" : "Shutdown",
-                "deviceTypeIdentifier" : "com.apple.CoreSimulator.SimDeviceType.iPhone-15",
-                "isAvailable" : true
-              },
-              {
-                "name" : "iPad Pro 11-inch (M4)",
-                "udid" : "7EF89937-90BE-41E5-BD53-03BA6050D63F",
-                "state" : "Shutdown",
-                "deviceTypeIdentifier" : "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-11-inch-M4-8GB",
-                "isAvailable" : true
-              }
-            ],
-            "com.apple.CoreSimulator.SimRuntime.watchOS-26-0" : [
-              {
-                "name" : "Apple Watch Series 11 (46mm)",
-                "udid" : "2E4CC9E0-16C8-4149-9150-B74817AF94A5",
-                "state" : "Shutdown",
-                "deviceTypeIdentifier" : "com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-11-46mm",
-                "isAvailable" : true
-              },
-              {
-                "name" : "iPhone 17 Pro with Apple Watch",
-                "udid" : "B7D730BC-9239-48B3-BA20-6CF5A666B526",
-                "state" : "Shutdown",
-                "deviceTypeIdentifier" : "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
-                "isAvailable" : true
-              }
-            ],
-            "com.apple.CoreSimulator.SimRuntime.visionOS-2-5" : [
-              {
-                "name" : "Apple Vision Pro",
-                "udid" : "CD50D0C6-D8F6-424E-B1C2-1C288EDBBD79",
-                "state" : "Shutdown",
-                "deviceTypeIdentifier" : "com.apple.CoreSimulator.SimDeviceType.Apple-Vision-Pro",
-                "isAvailable" : true
-              }
-            ]
-          }
-        }
-        """
-
-    let devices = parser.parse(input)
+    let devices = IOSSimulatorParser().parse(simctlDevicesJSON)
 
     XCTAssertEqual(devices.count, 6)
 
@@ -220,43 +164,7 @@ class DeviceParserTests: XCTestCase {
     devices = parser.parse(unsuccessfulOutcomeInput)
     XCTAssertEqual(devices.count, 0)
 
-    let validInput = """
-      {
-        "info" : {
-          "outcome" : "success",
-        },
-        "result" : {
-          "devices" : [
-            {
-              "connectionProperties" : {
-                "tunnelState" : "connected"
-              },
-              "deviceProperties" : {
-                "name" : "Random iPhone 1",
-                "osVersionNumber" : "17.6.1",
-              },
-              "hardwareProperties" : {
-                "udid" : "xxx-xxx-xxx1"
-              },
-            },
-            {
-              "connectionProperties" : {
-                "tunnelState" : "unavailable"
-              },
-              "deviceProperties" : {
-                "name" : "Random iPhone 2",
-                "osVersionNumber" : "17.6.2",
-              },
-              "hardwareProperties" : {
-                "udid" : "xxx-xxx-xxx2"
-              },
-            }
-          ]
-        }
-      }
-      """
-
-    devices = parser.parse(validInput)
+    devices = parser.parse(devicectlDevicesJSON)
     XCTAssertEqual(devices.count, 2)
 
     XCTAssertEqual(devices[0].name, "Random iPhone 1")
@@ -360,3 +268,94 @@ final class DeviceParserEdgeCaseTests: XCTestCase {
     XCTAssertEqual(devices.map(\.identifier), ["physical-udid"])
   }
 }
+
+private let simctlDevicesJSON = """
+{
+  "devices" : {
+    "com.apple.CoreSimulator.SimRuntime.iOS-17-5" : [
+      {
+        "name" : "iPhone SE (3rd generation)",
+        "udid" : "957C8A2F-4C12-4732-A4E9-37F8FDD35E3B",
+        "state" : "Booted",
+        "deviceTypeIdentifier" : "com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation",
+        "isAvailable" : true
+      },
+      {
+        "name" : "iPhone 15",
+        "udid" : "7B8464FF-956F-405B-B357-8ED4689E5177",
+        "state" : "Shutdown",
+        "deviceTypeIdentifier" : "com.apple.CoreSimulator.SimDeviceType.iPhone-15",
+        "isAvailable" : true
+      },
+      {
+        "name" : "iPad Pro 11-inch (M4)",
+        "udid" : "7EF89937-90BE-41E5-BD53-03BA6050D63F",
+        "state" : "Shutdown",
+        "deviceTypeIdentifier" : "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-11-inch-M4-8GB",
+        "isAvailable" : true
+      }
+    ],
+    "com.apple.CoreSimulator.SimRuntime.watchOS-26-0" : [
+      {
+        "name" : "Apple Watch Series 11 (46mm)",
+        "udid" : "2E4CC9E0-16C8-4149-9150-B74817AF94A5",
+        "state" : "Shutdown",
+        "deviceTypeIdentifier" : "com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-11-46mm",
+        "isAvailable" : true
+      },
+      {
+        "name" : "iPhone 17 Pro with Apple Watch",
+        "udid" : "B7D730BC-9239-48B3-BA20-6CF5A666B526",
+        "state" : "Shutdown",
+        "deviceTypeIdentifier" : "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
+        "isAvailable" : true
+      }
+    ],
+    "com.apple.CoreSimulator.SimRuntime.visionOS-2-5" : [
+      {
+        "name" : "Apple Vision Pro",
+        "udid" : "CD50D0C6-D8F6-424E-B1C2-1C288EDBBD79",
+        "state" : "Shutdown",
+        "deviceTypeIdentifier" : "com.apple.CoreSimulator.SimDeviceType.Apple-Vision-Pro",
+        "isAvailable" : true
+      }
+    ]
+  }
+}
+"""
+
+private let devicectlDevicesJSON = """
+{
+  "info" : {
+    "outcome" : "success",
+  },
+  "result" : {
+    "devices" : [
+      {
+        "connectionProperties" : {
+          "tunnelState" : "connected"
+        },
+        "deviceProperties" : {
+          "name" : "Random iPhone 1",
+          "osVersionNumber" : "17.6.1",
+        },
+        "hardwareProperties" : {
+          "udid" : "xxx-xxx-xxx1"
+        },
+      },
+      {
+        "connectionProperties" : {
+          "tunnelState" : "unavailable"
+        },
+        "deviceProperties" : {
+          "name" : "Random iPhone 2",
+          "osVersionNumber" : "17.6.2",
+        },
+        "hardwareProperties" : {
+          "udid" : "xxx-xxx-xxx2"
+        },
+      }
+    ]
+  }
+}
+"""

@@ -51,7 +51,7 @@ opt_in_rules:
   - prefer_self_type_over_type_of_self
   - reduce_into
   - redundant_nil_coalescing
-  - redundant_self_in_closure
+  - redundant_self
   - redundant_type_annotation
   - return_value_from_void_function
   - self_binding

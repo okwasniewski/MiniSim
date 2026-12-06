@@ -14,6 +14,6 @@ extension NSScriptCommand {
     }
 
     func encode<T>(_ value: T) throws -> String? where T: Encodable {
-        try String(decoding: JSONEncoder().encode(value), as: UTF8.self)
+        try String(bytes: JSONEncoder().encode(value), encoding: .utf8)
     }
 }
