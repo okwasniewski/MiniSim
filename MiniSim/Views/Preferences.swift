@@ -11,6 +11,8 @@ import SwiftUI
 struct Preferences: View {
     @State var menuImageSelected: String = "iphone"
     @State private var preferedTerminal: Terminal
+    @AppStorage(UserDefaults.Keys.enableiOSSimulators, store: .standard) private var enableiOSSimulators = true
+    @AppStorage(UserDefaults.Keys.enableAndroidEmulators, store: .standard) private var enableAndroidEmulators = true
 
     init() {
         let userPrefered = UserDefaults.standard.preferedTerminal
@@ -55,6 +57,12 @@ struct Preferences: View {
                   }
                   Text("Users can choose their preferred terminal from the above supported terminal list")
                       .descriptionText()
+            }
+            Settings.Section(title: "Simulators:") {
+                Toggle("Show iOS simulators", isOn: $enableiOSSimulators)
+                Toggle("Show Android emulators", isOn: $enableAndroidEmulators)
+                Text("Changes take effect the next time MiniSim starts.")
+                    .descriptionText()
             }
             Settings.Section(title: "Hotkey:") {
                 KeyboardShortcuts.Recorder("", name: .toggleMiniSim)
