@@ -15,6 +15,20 @@ class IOSDeviceService: DeviceServiceCommon {
     }
   }
 
+  func shutdownDevice() throws {
+    Thread.assertBackgroundThread()
+    guard let uuid = device.identifier, !uuid.isEmpty else {
+      throw DeviceError.deviceNotFound
+    }
+    do {
+      try shell.execute(command: DeviceConstants.ProcessPaths.xcrun.rawValue, arguments: ["simctl", "shutdown", uuid])
+    } catch {
+      if !error.localizedDescription.contains(DeviceConstants.deviceShutdownError) {
+        throw error
+      }
+    }
+  }
+
   func launchDevice(additionalArgs: [String]) throws {
     Thread.assertBackgroundThread()
     do {

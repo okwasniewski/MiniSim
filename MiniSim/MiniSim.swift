@@ -34,6 +34,7 @@ class MiniSim: NSObject {
         menuImageObserver?.invalidate()
         NotificationCenter.default.removeObserver(self, name: .commandDidSucceed, object: nil)
         NotificationCenter.default.removeObserver(self, name: .deviceDeleted, object: nil)
+        NotificationCenter.default.removeObserver(self, name: .deviceShutdown, object: nil)
     }
 
     private lazy var settingsController = SettingsWindowController(
@@ -111,8 +112,14 @@ class MiniSim: NSObject {
         )
         notificationCenter.addObserver(
             self,
-            selector: #selector(handleDeviceDeleted),
+            selector: #selector(refreshDevicesList),
             name: .deviceDeleted,
+            object: nil
+        )
+        notificationCenter.addObserver(
+            self,
+            selector: #selector(refreshDevicesList),
+            name: .deviceShutdown,
             object: nil
         )
     }
@@ -149,8 +156,8 @@ class MiniSim: NSObject {
         }
     }
 
-    @objc private func handleDeviceDeleted() {
-        menu.updateDevicesList()
+    @objc private func refreshDevicesList() {
+        menu?.updateDevicesList()
     }
 
     @objc func menuItemAction(_ sender: NSMenuItem) {

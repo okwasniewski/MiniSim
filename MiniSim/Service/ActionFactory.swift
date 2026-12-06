@@ -26,6 +26,8 @@ class AndroidActionFactory: ActionFactory {
       return UnsupportedAction(message: "Local Files is only available for iOS simulators.")
     case .delete:
       return DeleteAction(device: device, skipConfirmation: skipConfirmation)
+    case .shutdown:
+      return ShutdownAction(device: device)
     case .customCommand:
       return CustomCommandAction(device: device, itemName: itemName)
     case .logcat:
@@ -51,6 +53,8 @@ class IOSActionFactory: ActionFactory {
       return ColdBootCommand(device: device)
     case .delete:
       return DeleteAction(device: device, skipConfirmation: skipConfirmation)
+    case .shutdown:
+      return ShutdownAction(device: device)
     default:
       fatalError("Unhandled action tag: \(tag)")
     }

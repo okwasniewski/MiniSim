@@ -55,7 +55,9 @@ class DeleteAction: Action {
     guard !skipConfirmation else { return false }
     return !NSAlert.showQuestionDialog(
       title: "Are you sure?",
-      message: "Are you sure you want to delete this device?"
+      message: "Are you sure you want to delete this device?",
+      primaryButtonTitle: "Delete",
+      isDestructive: true
     )
   }
 
@@ -63,6 +65,23 @@ class DeleteAction: Action {
     try self.device.delete()
     MiniSim.showSuccessMessage(title: "Device deleted!", message: self.device.name)
     NotificationCenter.default.post(name: .deviceDeleted, object: nil)
+  }
+}
+
+class ShutdownAction: Action {
+  let device: Device
+
+  init(device: Device) {
+    self.device = device
+  }
+
+  func execute() throws {
+    guard device.type == .virtual else {
+      throw UnsupportedActionError(message: "Shutdown is only available for simulators and emulators.")
+    }
+    try self.device.shutdown()
+    MiniSim.showSuccessMessage(title: "Device shut down!", message: self.device.name)
+    NotificationCenter.default.post(name: .deviceShutdown, object: nil)
   }
 }
 

@@ -15,11 +15,16 @@ protocol SubMenuActionItem: SubMenuItem {
     var tag: Int { get }
     var needBootedDevice: Bool { get }
     var bootsDevice: Bool { get }
+    var isDestructive: Bool { get }
     var image: NSImage? { get }
     var toolTip: String? { get }
 }
 
 extension SubMenuActionItem {
+    var isDestructive: Bool {
+        false
+    }
+
     var toolTip: String? {
         nil
     }
@@ -42,6 +47,7 @@ enum SubMenuItems {
         case logcat
         case upload
         case localFiles
+        case shutdown
         case customCommand = 200
     }
 
@@ -166,25 +172,26 @@ enum SubMenuItems {
         )
     }
 
-    struct Delete: SubMenuActionItem {
-        let title = NSLocalizedString("Delete simulator", comment: "")
-        let tag = Tags.delete.rawValue
+    struct Shutdown: SubMenuActionItem {
+        let title = NSLocalizedString("Shutdown", comment: "")
+        let tag = Tags.shutdown.rawValue
         let bootsDevice = false
-        let needBootedDevice = false
+        let needBootedDevice = true
         let image = NSImage(
-            systemSymbolName: "trash",
-            accessibilityDescription: "Delete simulator"
+            systemSymbolName: "power",
+            accessibilityDescription: "Shutdown"
         )
     }
 
-    struct DeleteEmulator: SubMenuActionItem {
-        let title = NSLocalizedString("Delete emulator", comment: "")
+    struct Delete: SubMenuActionItem {
+        let title = NSLocalizedString("Delete", comment: "")
         let tag = Tags.delete.rawValue
         let bootsDevice = false
         let needBootedDevice = false
+        let isDestructive = true
         let image = NSImage(
             systemSymbolName: "trash",
-            accessibilityDescription: "Delete emulator"
+            accessibilityDescription: "Delete"
         )
     }
 
@@ -224,6 +231,7 @@ extension SubMenuItems {
 
         Separator(),
 
+        Shutdown(),
         Delete()
       ]
     case (.android, .physical):
@@ -269,7 +277,8 @@ extension SubMenuItems {
 
         Separator(),
 
-        DeleteEmulator()
+        Shutdown(),
+        Delete()
       ]
     }
   }

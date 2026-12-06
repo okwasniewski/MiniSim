@@ -27,6 +27,20 @@ extension NSMenuItem {
         self.toolTip = menuItem.toolTip ?? menuItem.title
         self.target = target
         self.action = action
+
+        if menuItem.isDestructive {
+            self.attributedTitle = NSAttributedString(
+                string: menuItem.title,
+                attributes: [
+                    .font: NSFont.menuFont(ofSize: 0),
+                    .foregroundColor: NSColor.systemRed
+                ]
+            )
+            if #available(macOS 12.0, *), let image = menuItem.image {
+                let config = NSImage.SymbolConfiguration(paletteColors: [.systemRed])
+                self.image = image.withSymbolConfiguration(config)
+            }
+        }
     }
 
     convenience init(

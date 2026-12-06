@@ -24,12 +24,18 @@ extension NSAlert {
         }
     }
 
-    static func showQuestionDialog(title: String, message: String) -> Bool {
+    static func showQuestionDialog(
+        title: String,
+        message: String,
+        primaryButtonTitle: String = "OK",
+        isDestructive: Bool = false
+    ) -> Bool {
         let alert = self.init()
         alert.messageText = title
         alert.informativeText = message
         alert.alertStyle = .warning
-        alert.addButton(withTitle: "OK")
+        let primaryButton = alert.addButton(withTitle: primaryButtonTitle)
+        primaryButton.hasDestructiveAction = isDestructive
         alert.addButton(withTitle: "Cancel")
         return alert.runModal() == .alertFirstButtonReturn
     }
