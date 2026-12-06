@@ -27,6 +27,10 @@ class MiniSim: NSObject {
         initObservers()
 
         setup()
+
+        if UserDefaults.standard.bool(forKey: UserDefaults.Keys.showSettings) {
+            showSettings()
+        }
     }
 
     deinit {
@@ -74,6 +78,12 @@ class MiniSim: NSObject {
 
     func open() {
         self.statusItem.button?.performClick(self)
+    }
+
+    private func showSettings() {
+        settingsController.window?.delegate = self
+        settingsController.show()
+        settingsController.window?.orderFrontRegardless()
     }
 
     private func setup() {
@@ -164,9 +174,7 @@ class MiniSim: NSObject {
         if let tag = MainMenuActions(rawValue: sender.tag) {
             switch tag {
             case .preferences:
-                settingsController.window?.delegate = self
-                settingsController.show()
-                settingsController.window?.orderFrontRegardless()
+                showSettings()
             case .quit:
                 NSApp.terminate(sender)
             case .clearDerrivedData:
