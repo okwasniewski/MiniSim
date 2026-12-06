@@ -30,6 +30,26 @@ xcodebuild test -scheme MiniSim -destination 'platform=macOS' \
   -only-testing:MiniSimTests/DeviceParserTests/testIOSSimulatorParser
 ```
 
+## End-to-end tests
+
+UI tests live in `e2e/` and drive the built app through the accessibility tree with
+[e2e](https://e2e.com/docs/desktop) (`@e2e-dev/desktop`, experimental, pinned to an exact version).
+
+```bash
+cd e2e
+pnpm install
+pnpm build:app   # xcodebuild Debug build into ../build
+pnpm exec e2e doctor   # checks driver, Accessibility and Screen Recording permissions, app path
+pnpm test:e2e    # or: pnpm exec e2e run tests/onboarding.e2e.ts:18
+```
+
+- The terminal that runs the tests needs Accessibility and Screen Recording permissions, and the screen must be unlocked.
+- Quit any running MiniSim first, the app runs one copy at a time.
+- MiniSim only opens a window during onboarding, so the config launches it with `-isOnboardingFinished NO`.
+  The status bar menu is not reachable by the engine yet.
+- The app reads and writes the real `com.oskarkwasniewski.MiniSim` defaults, so keep tests from changing preferences.
+- Read `pnpm exec e2e guide writing-tests` before adding a test.
+
 ## Linting
 
 SwiftLint is integrated via SPM. Config in `.swiftlint.yml`.
