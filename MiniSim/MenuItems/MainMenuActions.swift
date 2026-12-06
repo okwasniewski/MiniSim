@@ -8,7 +8,7 @@
 import Foundation
 
 enum MainMenuActions: Int, CaseIterable {
-    case clearDerrivedData = 200
+    case clearDerivedData = 200
     case preferences
     case quit
 
@@ -18,7 +18,7 @@ enum MainMenuActions: Int, CaseIterable {
             return "q"
         case .preferences:
             return ","
-        default:
+        case .clearDerivedData:
             return ""
         }
     }
@@ -29,7 +29,7 @@ enum MainMenuActions: Int, CaseIterable {
             return NSLocalizedString("Quit", comment: "")
         case .preferences:
             return NSLocalizedString("Preferences", comment: "")
-        case .clearDerrivedData:
+        case .clearDerivedData:
             return NSLocalizedString("Clear Xcode Derived Data", comment: "")
         }
     }

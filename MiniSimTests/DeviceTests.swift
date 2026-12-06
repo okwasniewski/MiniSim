@@ -42,7 +42,7 @@ final class DeviceTests: XCTestCase {
     XCTAssertEqual(device.displayName, "Pixel_5_API_33")
   }
 
-  func testEncodingDecoding() throws {
+  func testEncoding() throws {
     let device = Device(
       name: "iPhone 15 Pro",
       version: "iOS 17.5",
@@ -53,14 +53,14 @@ final class DeviceTests: XCTestCase {
     )
 
     let encoded = try JSONEncoder().encode(device)
-    let decoded = try JSONDecoder().decode(Device.self, from: encoded)
+    let json = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
 
-    XCTAssertEqual(decoded.name, device.name)
-    XCTAssertEqual(decoded.version, device.version)
-    XCTAssertEqual(decoded.identifier, device.identifier)
-    XCTAssertEqual(decoded.booted, device.booted)
-    XCTAssertEqual(decoded.platform, device.platform)
-    XCTAssertEqual(decoded.type, device.type)
+    XCTAssertEqual(json["name"] as? String, "iPhone 15 Pro")
+    XCTAssertEqual(json["version"] as? String, "iOS 17.5")
+    XCTAssertEqual(json["identifier"] as? String, "test-uuid")
+    XCTAssertEqual(json["booted"] as? Bool, true)
+    XCTAssertEqual(json["platform"] as? String, "ios")
+    XCTAssertEqual(json["type"] as? String, "virtual")
   }
 
   func testEncodingIncludesDisplayName() throws {

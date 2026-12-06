@@ -91,17 +91,14 @@ class UploadHelpersTests: XCTestCase {
     XCTAssertEqual(capturedFile?.relativeDirectoryComponents, ["Sub"])
   }
 
-  func testAndroidUploadPathBuilderPreservesSpaces() {
+  func testAndroidDestinationPathPreservesSpaces() {
     let file = UploadFileReference(
       sourceURL: URL(fileURLWithPath: "/tmp/ai assistants.jpg"),
       rootDirectoryName: "My Folder",
       relativeDirectoryComponents: ["Sub Folder"]
     )
 
-    let destination = AndroidUploadPathBuilder.destinationFilePath(
-      for: file,
-      destinationPath: "/sdcard/Download"
-    )
+    let destination = AndroidFiles.destinationPath(for: file, in: "/sdcard/Download")
 
     XCTAssertEqual(destination, "/sdcard/Download/My Folder/Sub Folder/ai assistants.jpg")
   }

@@ -94,28 +94,27 @@ import UserNotifications
 ```
 
 ### Naming Conventions
-- Types: `PascalCase` (e.g., `DeviceService`, `ActionFactory`)
+- Types: `PascalCase` (e.g., `DeviceDiscovery`, `ActionExecutor`)
 - Variables/functions: `camelCase`
 - Enums: `PascalCase` for type, `camelCase` for cases
 - Protocols: Suffix with `Protocol` for dependency injection (e.g., `ShellProtocol`, `ADBProtocol`)
 - `id` and `ID` are allowed as identifier names
 
 ### Types and Protocols
-- Use protocols for dependency injection and testability
-- Prefer `struct` for data models, `class` for services with state
+- Use protocols only where tests inject a fake (e.g., `ShellProtocol`, `ADBProtocol`)
+- Prefer `struct` for data models, caseless `enum` for stateless helpers with static members
 - Use `final class` when inheritance is not needed
+- Switch on `Platform` where behavior differs instead of adding per-platform types or factories
 
 ```swift
-protocol DeviceServiceCommon {
-  var shell: ShellProtocol { get set }
-  var device: Device { get }
-  func deleteDevice() throws
+protocol ShellProtocol {
+  @discardableResult func execute(command: String, arguments: [String], atPath: String) throws -> String
 }
 
-struct Device: Hashable, Codable {
+struct Device: Hashable, Encodable {
   var name: String
   var identifier: String?
-  var booted: Bool
+  var booted = false
 }
 ```
 
@@ -159,17 +158,18 @@ extension CustomCommands {
 - File naming: `TypeName+Feature.swift` (e.g., `UserDefaults+Configuration.swift`)
 - One extension purpose per file
 
-### Factory Pattern
-- Use factory classes for creating platform-specific implementations
-- Follow `ActionFactory` pattern for iOS/Android differentiation
+### Device Submenu Actions
+- Declare the item as a `SubMenuAction` in `SubMenuItems` and add it to the right `groups(platform:deviceType:)`
+- Handle its tag in `ActionExecutor.perform`, which switches exhaustively over tag and platform
 
 ```swift
-class AndroidActionFactory: ActionFactory {
-  static func createAction(for tag: SubMenuItems.Tags, ...) -> any Action {
-    switch tag {
-    case .copyName: return CopyNameAction(device: device)
-    }
-  }
+switch (tag, device.platform) {
+case (.copyName, _):
+  NSPasteboard.general.copyToPasteboard(text: device.name)
+case (.paste, .android):
+  try ADB.sendText(device: device, text: text)
+case (.paste, .ios):
+  throw DeviceError.unsupportedAction
 }
 ```
 

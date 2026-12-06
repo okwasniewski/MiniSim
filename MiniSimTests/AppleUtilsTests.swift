@@ -85,7 +85,7 @@ class AppleUtilsTests: XCTestCase {
 
   private func stubXcode(installedApp: String?) {
     shellStub.mockedExecute = { [developerDir] command, _, _ in
-      command == DeviceConstants.ProcessPaths.xcodeSelect.rawValue ? developerDir : ""
+      command == DeviceConstants.xcodeSelect ? developerDir : ""
     }
     AppleUtils.fileExists = { $0 == installedApp }
   }
@@ -109,7 +109,7 @@ class AppleUtilsTests: XCTestCase {
 
     XCTAssertEqual(
       shellStub.lastExecutedCommand,
-      DeviceConstants.ProcessPaths.xcodeSelect.rawValue,
+      DeviceConstants.xcodeSelect,
       "Should not launch Simulator.app again when it is already running"
     )
   }
@@ -121,7 +121,7 @@ class AppleUtilsTests: XCTestCase {
 
     XCTAssertNoThrow(try AppleUtils.launchSimulatorApp(uuid: uuid))
 
-    XCTAssertEqual(shellStub.lastExecutedCommand, DeviceConstants.ProcessPaths.open.rawValue)
+    XCTAssertEqual(shellStub.lastExecutedCommand, DeviceConstants.open)
     XCTAssertEqual(shellStub.lastPassedArguments, ["-a", deviceHubPath, "devices://device/open?id=\(uuid)"])
   }
 

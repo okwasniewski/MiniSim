@@ -2,63 +2,18 @@
 import XCTest
 
 class DeviceParserTests: XCTestCase {
-  // Mock ADB class for testing
   class ADB: ADBProtocol {
-    static func sendText(device: Device, text: String) throws {
+    static func getAdbPath() throws -> String {
+      "/mock/adb/path"
     }
-
-    static func push(device: Device, sourcePath: String, destinationPath: String) throws {
-    }
-
-    static func broadcastMediaScan(device: Device, path: String) throws {
-    }
-
-    static func directoryExists(device: Device, path: String) throws -> Bool {
-      false
-    }
-
-    static func launchLogCat(device: Device) throws {
-    }
-
-    static var shell: ShellProtocol = Shell()
 
     static func getAndroidHome() throws -> String {
       ""
     }
 
-    static func getAdbId(for deviceName: String) throws -> String {
-      if deviceName == "Nexus_5X_API_28" {
-        throw NSError(domain: "ADBError", code: 1, userInfo: nil)
-      }
-      return "mock_adb_id_for_\(deviceName)"
+    static func runningEmulators() throws -> [String: String] {
+      ["Pixel_3a_API_30_x86": "emulator-5554", "Pixel_4_API_29": "emulator-5556"]
     }
-
-    static func checkAndroidHome(path: String, fileManager: FileManager) throws -> Bool {
-      true
-    }
-
-    static func isAccesibilityOn(deviceId: String) -> Bool {
-      false
-    }
-
-    static func toggleAccesibility(deviceId: String) {
-    }
-
-    static func getEmulatorPath() throws -> String {
-      ""
-    }
-
-    static func getAdbPath() throws -> String {
-      "/mock/adb/path"
-    }
-  }
-
-  func testDeviceParserFactory() {
-    let iosParser = DeviceParserFactory().getParser(.iosSimulator)
-    XCTAssertTrue(iosParser is IOSSimulatorParser)
-
-    let androidParser = DeviceParserFactory().getParser(.androidEmulator)
-    XCTAssertTrue(androidParser is AndroidEmulatorParser)
   }
 
   func testIOSSimulatorParser() throws {
@@ -170,13 +125,13 @@ class DeviceParserTests: XCTestCase {
     XCTAssertEqual(devices.count, 3)
 
     XCTAssertEqual(devices[0].name, "Pixel_3a_API_30_x86")
-    XCTAssertEqual(devices[0].identifier, "mock_adb_id_for_Pixel_3a_API_30_x86")
+    XCTAssertEqual(devices[0].identifier, "emulator-5554")
     XCTAssertTrue(devices[0].booted)
     XCTAssertEqual(devices[0].platform, .android)
     XCTAssertEqual(devices[0].type, .virtual)
 
     XCTAssertEqual(devices[1].name, "Pixel_4_API_29")
-    XCTAssertEqual(devices[1].identifier, "mock_adb_id_for_Pixel_4_API_29")
+    XCTAssertEqual(devices[1].identifier, "emulator-5556")
     XCTAssertTrue(devices[1].booted)
     XCTAssertEqual(devices[1].platform, .android)
     XCTAssertEqual(devices[1].type, .virtual)
@@ -307,7 +262,6 @@ class DeviceParserTests: XCTestCase {
     XCTAssertEqual(devices[0].name, "Random iPhone 1")
     XCTAssertEqual(devices[0].identifier, "xxx-xxx-xxx1")
     XCTAssertTrue(devices[0].booted)
-    XCTAssertTrue(devices[0].booted)
     XCTAssertEqual(devices[0].version, "17.6.1")
     XCTAssertEqual(devices[0].platform, .ios)
     XCTAssertEqual(devices[0].type, .physical)
@@ -320,7 +274,7 @@ class DeviceParserTests: XCTestCase {
     XCTAssertEqual(devices[1].type, .physical)
   }
 
-  func filtersOutEmulatorCrashData() {
+  func testFiltersOutEmulatorCrashData() {
     let parser = AndroidEmulatorParser(adb: ADB.self)
     let input = """
         Pixel_3a_API_30_x86
@@ -332,7 +286,7 @@ class DeviceParserTests: XCTestCase {
     XCTAssertEqual(devices.count, 1)
 
     XCTAssertEqual(devices[0].name, "Pixel_3a_API_30_x86")
-    XCTAssertEqual(devices[0].identifier, "mock_adb_id_for_Pixel_3a_API_30_x86")
+    XCTAssertEqual(devices[0].identifier, "emulator-5554")
     XCTAssertTrue(devices[0].booted)
     XCTAssertEqual(devices[0].platform, .android)
     XCTAssertEqual(devices[0].type, .virtual)
@@ -342,49 +296,16 @@ class DeviceParserTests: XCTestCase {
 
   func testAndroidEmulatorParserWithADBFailure() {
     class FailingADB: ADBProtocol {
-      static func sendText(device: Device, text: String) throws {
-      }
-
-      static func push(device: Device, sourcePath: String, destinationPath: String) throws {
-      }
-
-      static func broadcastMediaScan(device: Device, path: String) throws {
-      }
-
-      static func directoryExists(device: Device, path: String) throws -> Bool {
-        false
-      }
-
-      static func launchLogCat(device: Device) throws {
+      static func getAdbPath() throws -> String {
+        throw NSError(domain: "ADBError", code: 1, userInfo: nil)
       }
 
       static func getAndroidHome() throws -> String {
         ""
       }
 
-      static var shell: ShellProtocol = Shell()
-
-      static func getAdbId(for deviceName: String) throws -> String {
+      static func runningEmulators() throws -> [String: String] {
         throw NSError(domain: "ADBError", code: 2, userInfo: nil)
-      }
-
-      static func getAdbPath() throws -> String {
-        throw NSError(domain: "ADBError", code: 1, userInfo: nil)
-      }
-
-      static func checkAndroidHome(path: String, fileManager: FileManager) throws -> Bool {
-        true
-      }
-
-      static func isAccesibilityOn(deviceId: String) -> Bool {
-        false
-      }
-
-      static func toggleAccesibility(deviceId: String) {
-      }
-
-      static func getEmulatorPath() throws -> String {
-        ""
       }
     }
 
@@ -396,5 +317,46 @@ class DeviceParserTests: XCTestCase {
     XCTAssertFalse(devices.isEmpty)
     XCTAssertEqual(devices[0].name, "Pixel_3a_API_30_x86")
     XCTAssertFalse(devices[0].booted)
+  }
+}
+
+final class DeviceParserEdgeCaseTests: XCTestCase {
+  func testAndroidPhysicalDeviceConnectedOverWifi() {
+    let input = """
+      List of devices attached
+      192.168.1.5:5555       device product:a34xdxx model:SM_A346E device:a34x transport_id:7
+      R58M123                unauthorized usb:1-1 transport_id:8
+      """
+
+    let devices = AndroidPhysicalDeviceParser().parse(input)
+
+    XCTAssertEqual(devices.map(\.name), ["SM_A346E"])
+    XCTAssertEqual(devices.first?.identifier, "192.168.1.5:5555")
+  }
+
+  func testIOSPhysicalDeviceParserSkipsSimulators() {
+    let input = """
+      {
+        "info": { "outcome": "success" },
+        "result": {
+          "devices": [
+            {
+              "connectionProperties": { "tunnelState": "connected" },
+              "deviceProperties": { "name": "iPhone", "osVersionNumber": "26.5" },
+              "hardwareProperties": { "udid": "physical-udid", "reality": "physical" }
+            },
+            {
+              "connectionProperties": { "tunnelState": "connected" },
+              "deviceProperties": { "name": "iPhone 17", "osVersionNumber": "26.5" },
+              "hardwareProperties": { "udid": "simulator-udid", "reality": "simulated" }
+            }
+          ]
+        }
+      }
+      """
+
+    let devices = IOSPhysicalDeviceParser().parse(input)
+
+    XCTAssertEqual(devices.map(\.identifier), ["physical-udid"])
   }
 }

@@ -1,96 +1,83 @@
 import Foundation
 
 protocol DeviceDiscoveryService {
-  var shell: ShellProtocol { get set }
-
-  func getDevices(type: DeviceType?) throws -> [Device]
-  func getDevices() throws -> [Device]
-  func checkSetup() throws -> Bool
+  func getDevices(type: DeviceType) throws -> [Device]
 }
 
-extension DeviceDiscoveryService {
-  func getDevices() throws -> [Device] {
-    try getDevices(type: nil)
-  }
-}
-
-class AndroidDeviceDiscovery: DeviceDiscoveryService {
-  var shell: ShellProtocol = Shell()
-
-  func getDevices(type: DeviceType? = nil) throws -> [Device] {
-    switch type {
-    case .physical:
-      return try getAndroidPhysicalDevices()
-    case .virtual:
-      return try getAndroidEmulators()
-    case nil:
-      let emulators = try getAndroidEmulators()
-      let devices = try getAndroidPhysicalDevices()
-      return emulators + devices
+enum DeviceDiscovery {
+  static func service(for platform: Platform) -> DeviceDiscoveryService {
+    switch platform {
+    case .ios:
+      return IOSDeviceDiscovery()
+    case .android:
+      return AndroidDeviceDiscovery()
     }
   }
 
-  private func getAndroidPhysicalDevices() throws -> [Device] {
-    let adbPath = try ADB.getAdbPath()
-    let output = try shell.execute(command: adbPath, arguments: ["devices", "-l"])
-
-    return DeviceParserFactory().getParser(.androidPhysical).parse(output)
-  }
-
-  private func getAndroidEmulators() throws -> [Device] {
-    let emulatorPath = try ADB.getEmulatorPath()
-    let output = try shell.execute(command: emulatorPath, arguments: ["-list-avds"])
-
-    return DeviceParserFactory().getParser(.androidEmulator).parse(output)
-  }
-
-  func checkSetup() throws -> Bool {
-    let emulatorPath = try ADB.getAndroidHome()
-    try ADB.checkAndroidHome(path: emulatorPath)
-    return true
+  /// Lists devices of `platforms`, running every listing tool in parallel. Results keep the
+  /// order of `platforms` and `types`; the first failure is rethrown.
+  static func devices(
+    platforms: [Platform],
+    types: [DeviceType] = [.virtual, .physical]
+  ) throws -> [Device] {
+    let jobs = platforms.flatMap { platform in types.map { (platform, $0) } }
+    var results = [Result<[Device], Error>](repeating: .success([]), count: jobs.count)
+    let lock = NSLock()
+    DispatchQueue.concurrentPerform(iterations: jobs.count) { index in
+      let (platform, type) = jobs[index]
+      let result = Result { try service(for: platform).getDevices(type: type) }
+      lock.lock()
+      results[index] = result
+      lock.unlock()
+    }
+    return try results.flatMap { try $0.get() }
   }
 }
 
-class IOSDeviceDiscovery: DeviceDiscoveryService {
+final class AndroidDeviceDiscovery: DeviceDiscoveryService {
   var shell: ShellProtocol = Shell()
 
-  func getDevices(type: DeviceType? = nil) throws -> [Device] {
+  func getDevices(type: DeviceType) throws -> [Device] {
     switch type {
     case .physical:
-      return try getIOSPhysicalDevices()
+      let output = try shell.execute(command: ADB.getAdbPath(), arguments: ["devices", "-l"])
+      return AndroidPhysicalDeviceParser().parse(output)
     case .virtual:
-      return try getIOSSimulators()
-    case nil:
-      let simulators = try getIOSSimulators()
-      let devices = try getIOSPhysicalDevices()
-      return simulators + devices
+      let output = try shell.execute(command: ADB.getEmulatorPath(), arguments: ["-list-avds"])
+      return AndroidEmulatorParser().parse(output)
+    }
+  }
+}
+
+final class IOSDeviceDiscovery: DeviceDiscoveryService {
+  var shell: ShellProtocol = Shell()
+
+  func getDevices(type: DeviceType) throws -> [Device] {
+    switch type {
+    case .physical:
+      return getPhysicalDevices()
+    case .virtual:
+      let output = try shell.execute(
+        command: DeviceConstants.xcrun,
+        arguments: ["simctl", "list", "devices", "available", "-j"]
+      )
+      return IOSSimulatorParser().parse(output)
     }
   }
 
-  func getIOSPhysicalDevices() throws -> [Device] {
-    let tempDirectory = FileManager.default.temporaryDirectory
-    let outputFile = tempDirectory.appendingPathComponent("iosPhysicalDevices.json")
+  /// Best effort: `devicectl` needs Xcode 15 and only writes JSON to a file.
+  private func getPhysicalDevices() -> [Device] {
+    let outputFile = FileManager.default.temporaryDirectory
+      .appendingPathComponent("devicectl-\(UUID().uuidString).json")
+    defer { try? FileManager.default.removeItem(at: outputFile) }
 
     guard (try? shell.execute(
-      command: DeviceConstants.ProcessPaths.xcrun.rawValue,
-      arguments: ["devicectl", "list", "devices", "-j \(outputFile.path)"]
-    )) != nil else {
+      command: DeviceConstants.xcrun,
+      arguments: ["devicectl", "list", "devices", "-j", outputFile.path]
+    )) != nil,
+      let output = try? String(contentsOf: outputFile, encoding: .utf8) else {
       return []
     }
-
-    let jsonString = try String(contentsOf: outputFile)
-    return DeviceParserFactory().getParser(.iosPhysical).parse(jsonString)
-  }
-
-  func getIOSSimulators() throws -> [Device] {
-    let output = try shell.execute(
-      command: DeviceConstants.ProcessPaths.xcrun.rawValue,
-      arguments: ["simctl", "list", "devices", "available", "-j"]
-    )
-    return DeviceParserFactory().getParser(.iosSimulator).parse(output)
-  }
-
-  func checkSetup() throws -> Bool {
-    FileManager.default.fileExists(atPath: DeviceConstants.ProcessPaths.xcrun.rawValue)
+    return IOSPhysicalDeviceParser().parse(output)
   }
 }

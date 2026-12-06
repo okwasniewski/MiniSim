@@ -3,11 +3,7 @@ import XCTest
 
 final class DeviceShutdownTests: XCTestCase {
   private struct TestError: LocalizedError {
-    let description: String
-
-    var errorDescription: String? {
-      description
-    }
+    let errorDescription: String?
   }
 
   private var shellStub: ShellStub!
@@ -16,250 +12,126 @@ final class DeviceShutdownTests: XCTestCase {
   override func setUp() {
     super.setUp()
     shellStub = ShellStub()
+    AppleUtils.shell = shellStub
+    ADB.shell = shellStub
     UserDefaults.standard.androidHome = "/mock/android/sdk"
   }
 
   override func tearDown() {
     UserDefaults.standard.androidHome = savedAndroidHome
+    AppleUtils.shell = Shell()
+    ADB.shell = Shell()
     shellStub.tearDown()
     super.tearDown()
   }
 
-  private func makeDevice(
-    name: String = "iPhone 17",
-    identifier: String? = "SIM-UDID-123",
-    booted: Bool = true,
-    platform: Platform = .ios,
-    type: DeviceType = .virtual
-  ) -> Device {
-    Device(
-      name: name,
-      version: platform == .ios ? "iOS 26.0" : nil,
-      identifier: identifier,
-      booted: booted,
-      platform: platform,
-      type: type
-    )
+  private func simulator(identifier: String? = "SIM-UDID-123", booted: Bool = true) -> Device {
+    Device(name: "iPhone 17", version: "iOS 26.0", identifier: identifier, booted: booted, platform: .ios, type: .virtual)
   }
 
-  private func runOnBackgroundThread(_ block: @escaping () throws -> Void) throws {
-    let semaphore = DispatchSemaphore(value: 0)
-    var thrownError: Error?
+  private func emulator(identifier: String? = "emulator-5554", booted: Bool = true) -> Device {
+    Device(name: "Pixel_9_API_36", identifier: identifier, booted: booted, platform: .android, type: .virtual)
+  }
 
+  /// `Device` actions assert they run off the main thread.
+  private func onBackgroundThread(_ block: @escaping () throws -> Void) throws {
+    var result: Result<Void, Error> = .success(())
+    let done = DispatchSemaphore(value: 0)
     DispatchQueue.global().async {
-      do {
-        try block()
-      } catch {
-        thrownError = error
-      }
-      semaphore.signal()
+      result = Result { try block() }
+      done.signal()
     }
-
-    semaphore.wait()
-    if let thrownError {
-      throw thrownError
-    }
+    done.wait()
+    try result.get()
   }
 
-  // MARK: - IOSDeviceService
+  func testSimulatorShutdownRunsSimctl() throws {
+    try onBackgroundThread { try self.simulator().shutdown() }
 
-  func testIOSShutdownDeviceExecutesSimctlShutdown() throws {
-    let service = IOSDeviceService(device: makeDevice())
-    service.shell = shellStub
-
-    try runOnBackgroundThread {
-      try service.shutdownDevice()
-    }
-
-    XCTAssertEqual(shellStub.lastExecutedCommand, DeviceConstants.ProcessPaths.xcrun.rawValue)
+    XCTAssertEqual(shellStub.lastExecutedCommand, DeviceConstants.xcrun)
     XCTAssertEqual(shellStub.lastPassedArguments, ["simctl", "shutdown", "SIM-UDID-123"])
   }
 
-  func testIOSShutdownDeviceIgnoresAlreadyShutdownError() {
-    let service = IOSDeviceService(device: makeDevice())
-    service.shell = shellStub
-    shellStub.mockedExecute = { _, _, _ in
-      throw TestError(description: DeviceConstants.deviceShutdownError)
-    }
+  func testSimulatorShutdownIgnoresAlreadyShutdownError() {
+    shellStub.mockedExecute = { _, _, _ in throw TestError(errorDescription: DeviceConstants.deviceShutdownError) }
 
-    XCTAssertNoThrow(
-      try runOnBackgroundThread {
-        try service.shutdownDevice()
-      }
-    )
+    XCTAssertNoThrow(try onBackgroundThread { try self.simulator().shutdown() })
   }
 
-  func testIOSShutdownDeviceRethrowsUnexpectedError() {
-    let service = IOSDeviceService(device: makeDevice())
-    service.shell = shellStub
-    shellStub.mockedExecute = { _, _, _ in
-      throw TestError(description: "Invalid device")
-    }
+  func testSimulatorShutdownRethrowsOtherErrors() {
+    shellStub.mockedExecute = { _, _, _ in throw TestError(errorDescription: "Invalid device") }
 
-    XCTAssertThrowsError(
-      try runOnBackgroundThread {
-        try service.shutdownDevice()
-      }
-    ) { error in
+    XCTAssertThrowsError(try onBackgroundThread { try self.simulator().shutdown() }) { error in
       XCTAssertEqual(error.localizedDescription, "Invalid device")
     }
   }
 
-  func testIOSShutdownDeviceThrowsWhenIdentifierMissing() {
-    let service = IOSDeviceService(device: makeDevice(identifier: nil))
-    service.shell = shellStub
-
-    XCTAssertThrowsError(
-      try runOnBackgroundThread {
-        try service.shutdownDevice()
+  func testShutdownThrowsWithoutIdentifier() {
+    for device in [simulator(identifier: nil), emulator(identifier: nil)] {
+      XCTAssertThrowsError(try onBackgroundThread { try device.shutdown() }) { error in
+        XCTAssertEqual(error as? DeviceError, .deviceNotFound)
       }
-    ) { error in
-      XCTAssertEqual(error as? DeviceError, .deviceNotFound)
     }
   }
 
-  // MARK: - AndroidDeviceService
-
-  func testAndroidShutdownDeviceExecutesAdbEmuKill() throws {
-    let device = makeDevice(name: "Pixel_9_API_36", identifier: "emulator-5554", platform: .android)
-    let service = AndroidDeviceService(device: device)
-    service.shell = shellStub
-
-    try runOnBackgroundThread {
-      try service.shutdownDevice()
-    }
+  func testEmulatorShutdownRunsEmuKill() throws {
+    try onBackgroundThread { try self.emulator().shutdown() }
 
     XCTAssertEqual(shellStub.lastExecutedCommand, "/mock/android/sdk/platform-tools/adb")
     XCTAssertEqual(shellStub.lastPassedArguments, ["-s", "emulator-5554", "emu", "kill"])
   }
 
-  func testAndroidShutdownDeviceThrowsWhenIdentifierMissing() {
-    let device = makeDevice(name: "Pixel_9_API_36", identifier: nil, platform: .android)
-    let service = AndroidDeviceService(device: device)
-    service.shell = shellStub
-
-    XCTAssertThrowsError(
-      try runOnBackgroundThread {
-        try service.shutdownDevice()
-      }
-    ) { error in
-      XCTAssertEqual(error as? DeviceError, .deviceNotFound)
-    }
-  }
-
-  func testAndroidDeleteBootedDeviceShutsDownBeforeDeleting() throws {
-    var calls: [(command: String, arguments: [String])] = []
+  func testDeletingBootedEmulatorShutsItDownFirst() throws {
+    var calls: [[String]] = []
     shellStub.mockedExecute = { command, arguments, _ in
-      calls.append((command: command, arguments: arguments))
+      calls.append([command] + arguments)
       return ""
     }
 
-    let device = makeDevice(name: "Pixel_9_API_36", identifier: "emulator-5554", platform: .android)
-    let service = AndroidDeviceService(device: device)
-    service.shell = shellStub
+    try onBackgroundThread { try self.emulator().delete() }
 
-    try runOnBackgroundThread {
-      try service.deleteDevice()
-    }
-
-    XCTAssertEqual(calls.count, 2)
-    XCTAssertEqual(calls[0].command, "/mock/android/sdk/platform-tools/adb")
-    XCTAssertEqual(calls[0].arguments, ["-s", "emulator-5554", "emu", "kill"])
-    XCTAssertEqual(
-      calls[1].command,
-      "/mock/android/sdk/cmdline-tools/latest/bin/avdmanager delete avd -n \"Pixel_9_API_36\""
-    )
+    XCTAssertEqual(calls, [
+      ["/mock/android/sdk/platform-tools/adb", "-s", "emulator-5554", "emu", "kill"],
+      ["/mock/android/sdk/cmdline-tools/latest/bin/avdmanager", "delete", "avd", "-n", "Pixel_9_API_36"]
+    ])
   }
 
-  // MARK: - ShutdownAction
-
-  func testShutdownActionSkipsQuestionDialog() {
-    let action = ShutdownAction(device: makeDevice())
-    XCTAssertFalse(action.showQuestionDialog())
-  }
-
-  func testShutdownActionRejectsPhysicalDevices() {
-    let iosPhysical = makeDevice(name: "iPhone", identifier: "PHYSICAL-IOS", platform: .ios, type: .physical)
-    let androidPhysical = makeDevice(
-      name: "Pixel 9",
-      identifier: "PHYSICAL-ANDROID",
-      platform: .android,
-      type: .physical
-    )
-
-    XCTAssertThrowsError(try ShutdownAction(device: iosPhysical).execute()) { error in
-      XCTAssertTrue(error is UnsupportedActionError)
-    }
-    XCTAssertThrowsError(try ShutdownAction(device: androidPhysical).execute()) { error in
-      XCTAssertTrue(error is UnsupportedActionError)
+  func testShutdownRejectsPhysicalDevices() {
+    for platform in [Platform.ios, .android] {
+      let device = Device(name: "Phone", identifier: "PHYSICAL", booted: true, platform: platform, type: .physical)
+      XCTAssertThrowsError(try ActionExecutor.perform(.shutdown, on: device, itemName: "")) { error in
+        XCTAssertEqual(error as? DeviceError, .unsupportedAction)
+      }
     }
   }
 
-  // MARK: - SubMenu Visibility
+  func testSubmenuShowsShutdownOnlyForBootedVirtualDevices() {
+    let menu = Menu(footerItems: [])
+    for device in [simulator(), emulator()] {
+      let booted = menu.submenu(for: device)
+      XCTAssertEqual(booted.item(withTag: SubMenuItems.Tags.shutdown.rawValue)?.title, "Shutdown")
 
-  func testShutdownMenuItemVisibilityForIOSSimulator() {
-    let menu = Menu()
-    let items = SubMenuItems.items(platform: .ios, deviceType: .virtual)
+      let delete = booted.item(withTag: SubMenuItems.Tags.delete.rawValue)
+      XCTAssertEqual(delete?.title, "Delete")
+      XCTAssertEqual(
+        delete?.attributedTitle?.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor,
+        .systemRed
+      )
 
-    let bootedMenu = menu.createActionsSubMenu(
-      for: items,
-      isDeviceBooted: true,
-      callback: #selector(NSObject.description)
-    )
-    let shutdownItem = bootedMenu.first { $0.tag == SubMenuItems.Tags.shutdown.rawValue }
-    XCTAssertEqual(shutdownItem?.title, "Shutdown")
-    let deleteItem = bootedMenu.first { $0.tag == SubMenuItems.Tags.delete.rawValue }
-    XCTAssertEqual(deleteItem?.title, "Delete")
-    XCTAssertEqual(
-      deleteItem?.attributedTitle?.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor,
-      .systemRed
-    )
-
-    let stoppedMenu = menu.createActionsSubMenu(
-      for: items,
-      isDeviceBooted: false,
-      callback: #selector(NSObject.description)
-    )
-    XCTAssertNil(stoppedMenu.first { $0.tag == SubMenuItems.Tags.shutdown.rawValue })
+      var shutDown = device
+      shutDown.booted = false
+      XCTAssertNil(menu.submenu(for: shutDown).item(withTag: SubMenuItems.Tags.shutdown.rawValue))
+    }
   }
 
-  func testShutdownMenuItemVisibilityForAndroidEmulator() {
-    let menu = Menu()
-    let items = SubMenuItems.items(platform: .android, deviceType: .virtual)
-
-    let bootedMenu = menu.createActionsSubMenu(
-      for: items,
-      isDeviceBooted: true,
-      callback: #selector(NSObject.description)
-    )
-    let shutdownItem = bootedMenu.first { $0.tag == SubMenuItems.Tags.shutdown.rawValue }
-    XCTAssertEqual(shutdownItem?.title, "Shutdown")
-    let deleteItem = bootedMenu.first { $0.tag == SubMenuItems.Tags.delete.rawValue }
-    XCTAssertEqual(deleteItem?.title, "Delete")
-    XCTAssertEqual(
-      deleteItem?.attributedTitle?.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor,
-      .systemRed
-    )
-
-    let stoppedMenu = menu.createActionsSubMenu(
-      for: items,
-      isDeviceBooted: false,
-      callback: #selector(NSObject.description)
-    )
-    XCTAssertNil(stoppedMenu.first { $0.tag == SubMenuItems.Tags.shutdown.rawValue })
+  func testPhysicalDevicesHaveNoShutdown() {
+    for platform in [Platform.ios, .android] {
+      let tags = SubMenuItems.groups(platform: platform, deviceType: .physical).flatMap(\.actions).map(\.tag)
+      XCTAssertFalse(tags.contains(.shutdown))
+    }
   }
 
-  func testShutdownMenuItemNotPresentForPhysicalDevices() {
-    let iosPhysicalItems = SubMenuItems.items(platform: .ios, deviceType: .physical)
-      .compactMap { $0 as? SubMenuActionItem }
-    let androidPhysicalItems = SubMenuItems.items(platform: .android, deviceType: .physical)
-      .compactMap { $0 as? SubMenuActionItem }
-
-    XCTAssertFalse(iosPhysicalItems.contains { $0.tag == SubMenuItems.Tags.shutdown.rawValue })
-    XCTAssertFalse(androidPhysicalItems.contains { $0.tag == SubMenuItems.Tags.shutdown.rawValue })
-  }
-
-  func testExistingSubMenuTagRawValuesUnchanged() {
+  func testTagRawValuesAreStable() {
     XCTAssertEqual(SubMenuItems.Tags.copyName.rawValue, 100)
     XCTAssertEqual(SubMenuItems.Tags.delete.rawValue, 106)
     XCTAssertEqual(SubMenuItems.Tags.localFiles.rawValue, 109)

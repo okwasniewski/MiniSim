@@ -8,23 +8,9 @@
 import Foundation
 
 protocol ADBProtocol {
-  static var shell: ShellProtocol { get set }
-
   static func getAdbPath() throws -> String
-  static func getEmulatorPath() throws -> String
   static func getAndroidHome() throws -> String
-  static func getAdbId(for deviceName: String) throws -> String
-  static func checkAndroidHome(
-    path: String,
-    fileManager: FileManager
-  ) throws -> Bool
-  static func isAccesibilityOn(deviceId: String) -> Bool
-  static func toggleAccesibility(deviceId: String)
-  static func sendText(device: Device, text: String) throws
-  static func push(device: Device, sourcePath: String, destinationPath: String) throws
-  static func broadcastMediaScan(device: Device, path: String) throws
-  static func directoryExists(device: Device, path: String) throws -> Bool
-  static func launchLogCat(device: Device) throws
+  static func runningEmulators() throws -> [String: String]
 }
 
 final class ADB: ADBProtocol {
@@ -33,201 +19,148 @@ final class ADB: ADBProtocol {
   static let talkbackOn = "com.google.android.marvin.talkback/com.google.android.marvin.talkback.TalkBackService"
   static let talkbackOff = "com.android.talkback/com.google.android.marvin.talkback.TalkBackService"
 
-  private enum Paths: String {
-    case home = "/Android/sdk"
-    case emulator = "/emulator/emulator"
-    case adb = "/platform-tools/adb"
-    case avd = "/cmdline-tools/latest/bin/avdmanager"
-  }
-
-  /**
-   Gets `ANDROID_HOME` path. First checks in UserDefaults if androidHome exists
-   if not defaults to:  `/Users/<name>/Library/Android/sdk`.
-   */
+  /// Saved `androidHome` or the Android Studio default, `~/Library/Android/sdk`.
   static func getAndroidHome() throws -> String {
     if let savedAndroidHome = UserDefaults.standard.androidHome, !savedAndroidHome.isEmpty {
       return savedAndroidHome
     }
-
-    let libraryDirectory = NSSearchPathForDirectoriesInDomains(.libraryDirectory, .userDomainMask, true)
-    guard let path = libraryDirectory.first else {
+    guard let library = NSSearchPathForDirectoriesInDomains(.libraryDirectory, .userDomainMask, true).first else {
       throw DeviceError.androidStudioError
     }
-
-    return path + Paths.home.rawValue
+    return library + "/Android/sdk"
   }
 
   static func getAdbPath() throws -> String {
-    try getAndroidHome() + Paths.adb.rawValue
+    try getAndroidHome() + "/platform-tools/adb"
   }
 
   static func getAvdPath() throws -> String {
-    try getAndroidHome() + Paths.avd.rawValue
+    try getAndroidHome() + "/cmdline-tools/latest/bin/avdmanager"
   }
 
-  /**
-   Checks if passed path exists and points to `ANDROID_HOME`.
-   */
+  static func getEmulatorPath() throws -> String {
+    try getAndroidHome() + "/emulator/emulator"
+  }
+
+  /// Checks that `path` exists and points to `ANDROID_HOME`.
   @discardableResult static func checkAndroidHome(
     path: String,
     fileManager: FileManager = .default
   ) throws -> Bool {
-    if !fileManager.fileExists(atPath: path) {
+    guard fileManager.fileExists(atPath: path) else {
       throw AndroidHomeError.pathNotFound
     }
-
     do {
-      try shell.execute(command: "\(path)" + Paths.emulator.rawValue, arguments: ["-list-avds"])
+      try shell.execute(command: path + "/emulator/emulator", arguments: ["-list-avds"])
     } catch {
       throw AndroidHomeError.pathNotCorrect
     }
     return true
   }
 
-  static func getEmulatorPath() throws -> String {
-    try getAndroidHome() + Paths.emulator.rawValue
-  }
+  /// Maps AVD names of running emulators to their adb serials, like `emulator-5554`.
+  static func runningEmulators() throws -> [String: String] {
+    let serials = try shell.execute(command: getAdbPath(), arguments: ["devices"])
+      .components(separatedBy: .newlines)
+      .compactMap { $0.match("^emulator-[0-9]+").first?.first }
 
-  static func getAdbId(for deviceName: String) throws -> String {
-    let adbPath = try Self.getAdbPath()
-    let onlineDevices = try shell.execute(command: "\(adbPath) devices")
-    let splitted = onlineDevices.components(separatedBy: "\n")
-
-    for line in splitted {
-      let device = line.match("^emulator-[0-9]+")
-      guard let deviceId = device.first?.first else { continue }
-
-      let output = try? shell.execute(
-        command: "\(adbPath) -s \(deviceId) emu avd name"
-      )
-        .components(separatedBy: "\n")
-
-      if let name = output?.first {
-        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let trimmedDeviceName = deviceName.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmedName == trimmedDeviceName {
-          return deviceId
-        }
+    var emulators: [String: String] = [:]
+    for serial in serials {
+      let name = try? adb(serial, "emu", "avd", "name")
+        .components(separatedBy: .newlines)
+        .first?
+        .trimmingCharacters(in: .whitespaces)
+      if let name {
+        emulators[name] = serial
       }
     }
-    throw DeviceError.deviceNotFound
+    return emulators
+  }
+
+  static func launchEmulator(name: String, additionalArgs: [String]) throws {
+    let parameters = UserDefaults.standard.parameters
+      .filter(\.enabled)
+      .flatMap { $0.command.split(whereSeparator: \.isWhitespace).map(String.init) }
+    do {
+      try shell.execute(command: getEmulatorPath(), arguments: ["@\(name)"] + parameters + additionalArgs)
+    } catch {
+      // Quitting the emulator with Cmd+Q exits with this error.
+      if !error.localizedDescription.contains("unexpected system image feature string") {
+        throw error
+      }
+    }
+  }
+
+  static func deleteEmulator(_ device: Device) throws {
+    if device.booted {
+      try shutdownEmulator(serial: device.identifier)
+    }
+    try shell.execute(command: getAvdPath(), arguments: ["delete", "avd", "-n", device.name])
+  }
+
+  static func shutdownEmulator(serial: String?) throws {
+    try adb(serial, "emu", "kill")
   }
 
   static func isAccesibilityOn(deviceId: String) -> Bool {
-    guard let adbPath = try? Self.getAdbPath() else {
-      return false
-    }
-    let shellCommand = "\(adbPath) -s \(deviceId) shell settings get secure enabled_accessibility_services"
-    guard let result = try? shell.execute(command: shellCommand) else {
-      return false
-    }
-
-    if result == talkbackOn {
-      return true
-    }
-
-    return false
+    let services = try? adb(deviceId, "shell", "settings", "get", "secure", "enabled_accessibility_services")
+    return services == talkbackOn
   }
 
   static func toggleAccesibility(deviceId: String) {
-    guard let adbPath = try? Self.getAdbPath() else {
-      return
-    }
-    let a11yIsEnabled = Self.isAccesibilityOn(deviceId: deviceId)
-    let value = a11yIsEnabled ? ADB.talkbackOff : ADB.talkbackOn
-    let shellCmd = "\(adbPath) -s \(deviceId) shell settings put secure enabled_accessibility_services \(value)"
-
-    // Ignore the error if toggling a11y fails.
-    _ = try? shell.execute(command: shellCmd)
+    let value = isAccesibilityOn(deviceId: deviceId) ? talkbackOff : talkbackOn
+    _ = try? adb(deviceId, "shell", "settings", "put", "secure", "enabled_accessibility_services", value)
   }
 
   static func sendText(device: Device, text: String) throws {
-    let adbPath = try ADB.getAdbPath()
-    guard let deviceId = device.identifier else {
-      throw DeviceError.deviceNotFound
-    }
-
-    let formattedText = text.replacingOccurrences(of: " ", with: "%s").replacingOccurrences(of: "'", with: "''")
-
-    try shell.execute(command: "\(adbPath) -s \(deviceId) shell input text \"\(formattedText)\"")
+    // `input text` reads %s as a space.
+    let text = text.replacingOccurrences(of: " ", with: "%s")
+    try adb(device.identifier, "shell", "input", "text", Shell.escapeShellArgument(text))
   }
 
   static func push(device: Device, sourcePath: String, destinationPath: String) throws {
-    let adbPath = try ADB.getAdbPath()
-    guard let deviceId = device.identifier else {
-      throw DeviceError.deviceNotFound
-    }
-
-    let destinationDir = (destinationPath as NSString).deletingLastPathComponent
-    let quotedDestinationDir = adbShellQuote(destinationDir)
-
-    try shell.execute(
-      command: adbPath,
-      arguments: ["-s", deviceId, "shell", "mkdir", "-p", quotedDestinationDir]
-    )
-    try shell.execute(
-      command: adbPath,
-      arguments: ["-s", deviceId, "push", sourcePath, destinationPath]
-    )
+    let destinationDirectory = URL(fileURLWithPath: destinationPath, isDirectory: false)
+      .deletingLastPathComponent()
+      .path
+    try adb(device.identifier, "shell", "mkdir", "-p", Shell.escapeShellArgument(destinationDirectory))
+    try adb(device.identifier, "push", sourcePath, destinationPath)
   }
 
   static func broadcastMediaScan(device: Device, path: String) throws {
-    let adbPath = try ADB.getAdbPath()
-    guard let deviceId = device.identifier else {
-      throw DeviceError.deviceNotFound
-    }
-
-    let fileUri = "file://\(path)"
-    let quotedFileUri = adbShellQuote(fileUri)
-    try shell.execute(
-      command: adbPath,
-      arguments: [
-        "-s",
-        deviceId,
-        "shell",
-        "am",
-        "broadcast",
-        "-a",
-        "android.intent.action.MEDIA_SCANNER_SCAN_FILE",
-        "--receiver-include-background",
-        "-d",
-        quotedFileUri
-      ]
+    try adb(
+      device.identifier,
+      "shell",
+      "am",
+      "broadcast",
+      "-a",
+      "android.intent.action.MEDIA_SCANNER_SCAN_FILE",
+      "--receiver-include-background",
+      "-d",
+      Shell.escapeShellArgument("file://\(path)")
     )
   }
 
   static func directoryExists(device: Device, path: String) throws -> Bool {
-    let adbPath = try ADB.getAdbPath()
-    guard let deviceId = device.identifier else {
+    guard device.identifier != nil else {
       throw DeviceError.deviceNotFound
     }
-
-    do {
-      try shell.execute(
-        command: adbPath,
-        arguments: ["-s", deviceId, "shell", "test", "-d", adbShellQuote(path)]
-      )
-      return true
-    } catch {
-      return false
-    }
+    return (try? adb(device.identifier, "shell", "test", "-d", Shell.escapeShellArgument(path))) != nil
   }
 
   static func launchLogCat(device: Device) throws {
-    guard let deviceId = device.identifier else {
+    guard let serial = device.identifier else {
       throw DeviceError.deviceNotFound
     }
-
-    guard let adbPath = try? ADB.getAdbPath() else { return }
-    let logcatCommand = "\(adbPath) -s \(deviceId) logcat -v color"
-    try TerminalService.launchTerminal(command: logcatCommand)
+    try Terminal.preferred.launch(command: "\(getAdbPath()) -s \(serial) logcat -v color")
   }
 
-  private static func adbShellQuote(_ value: String) -> String {
-    let escaped = value
-      .replacingOccurrences(of: "\\", with: "\\\\")
-      .replacingOccurrences(of: "\"", with: "\\\"")
-    return "\"\(escaped)\""
+  /// Runs adb against one device. `adb shell` joins its arguments and hands them to the
+  /// device shell, so callers quote values that may contain spaces or shell characters.
+  @discardableResult
+  private static func adb(_ serial: String?, _ arguments: String...) throws -> String {
+    guard let serial else {
+      throw DeviceError.deviceNotFound
+    }
+    return try shell.execute(command: getAdbPath(), arguments: ["-s", serial] + arguments)
   }
-
 }

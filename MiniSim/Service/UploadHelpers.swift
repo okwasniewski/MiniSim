@@ -1,5 +1,4 @@
 import AppKit
-import Foundation
 import OSLog
 
 enum UploadMissingScope {
@@ -8,12 +7,10 @@ enum UploadMissingScope {
   case directoryContents
 }
 
-
 enum UploadMissingDecision {
   case cancel
   case ignore
 }
-
 
 struct UploadMissingContext {
   let url: URL
@@ -21,201 +18,128 @@ struct UploadMissingContext {
   let destinationLabel: String
 }
 
-
 struct UploadFileReference {
   let sourceURL: URL
-  let rootDirectoryName: String?
-  let relativeDirectoryComponents: [String]
-}
+  /// Name of the selected folder the file was found in, nil for directly selected files.
+  var rootDirectoryName: String?
+  var relativeDirectoryComponents: [String] = []
 
+  /// Path of the file relative to the upload destination.
+  var destinationComponents: [String] {
+    [rootDirectoryName].compactMap { $0 } + relativeDirectoryComponents + [sourceURL.lastPathComponent]
+  }
+}
 
 struct UploadProcessingResult {
-  let uploadedCount: Int
-  let singleUploadedItemName: String?
-  let canceled: Bool
-}
+  var uploadedCount = 0
+  var firstUploadedItemName: String?
+  var canceled = false
 
-
-struct AndroidUploadPathBuilder {
-  // Some manufacturers have different naming of internal-storage /sdcard/Download folder
-  static let primaryDestinationPath = "/sdcard/Download"
-  static let fallbackDestinationPath = "/sdcard/Downloads"
-    
-  static func destinationFilePath(for file: UploadFileReference, destinationPath: String) -> String {
-    let remoteDir = remoteDirectory(for: file, destinationPath: destinationPath)
-    return remoteDir + "/" + file.sourceURL.lastPathComponent
-  }
-
-  static func remoteDirectory(for file: UploadFileReference, destinationPath: String) -> String {
-    var components = [destinationPath]
-    if let rootDirectoryName = file.rootDirectoryName {
-      components.append(rootDirectoryName)
+  /// What was uploaded, for the success message. Nil when nothing was or the user canceled.
+  var summary: String? {
+    guard !canceled, uploadedCount > 0 else {
+      return nil
     }
-    if !file.relativeDirectoryComponents.isEmpty {
-      components.append(contentsOf: file.relativeDirectoryComponents)
-    }
-    return components.joined(separator: "/")
+    return uploadedCount == 1 ? firstUploadedItemName : "\(uploadedCount) items"
   }
 }
 
+enum UploadHelpers {
+  private static let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "MiniSim", category: "Upload")
 
-struct UploadHelpers {
-  private static let logger = Logger(
-    subsystem: Bundle.main.bundleIdentifier ?? "MiniSim",
-    category: "Upload"
-  )
-
-  static func pickUploadItems(prompt: String, message: String) -> [URL] {
-    let openPanelAction: () -> [URL] = {
+  static func pickUploadItems(destinationLabel: String) -> [URL] {
+    Thread.runOnMain {
       let panel = NSOpenPanel()
       NSApp.activate(ignoringOtherApps: true)
       panel.allowsMultipleSelection = true
       panel.canChooseFiles = true
       panel.canChooseDirectories = true
-      panel.prompt = prompt
-      panel.message = message
-      let response = panel.runModal()
-      return response == .OK ? panel.urls : []
-    }
-
-    if Thread.isMainThread {
-      return openPanelAction()
-    }
-
-    return DispatchQueue.main.sync {
-      openPanelAction()
+      panel.prompt = "Upload"
+      panel.message = "Choose files or folders to upload to \(destinationLabel)."
+      return panel.runModal() == .OK ? panel.urls : []
     }
   }
 
   static func processUploadItems(
     selectedUrls: [URL],
     destinationLabel: String,
-    missingItemHandler: (UploadMissingContext) -> UploadMissingDecision = UploadHelpers.promptForMissingItem,
+    missingItemHandler: (UploadMissingContext) -> UploadMissingDecision = promptForMissingItem,
     directoryStartHandler: ((URL) throws -> Void)? = nil,
     fileHandler: (UploadFileReference) throws -> Void
   ) throws -> UploadProcessingResult {
-    let filteredUrls = selectedUrls.filter { $0.lastPathComponent != ".DS_Store" }
-    guard !filteredUrls.isEmpty else {
-      return UploadProcessingResult(uploadedCount: 0, singleUploadedItemName: nil, canceled: false)
-    }
+    let urls = selectedUrls.filter { $0.lastPathComponent != ".DS_Store" }
+    var result = UploadProcessingResult()
+    var ignoreAllMissing = false
 
-    let isSingleSelection = filteredUrls.count == 1
-    var uploadedCount = 0
-    var singleUploadedItemName: String?
-    var missingDecision: UploadMissingDecision?
-
-    func shouldContinueAfterMissing(url: URL, scope: UploadMissingScope) -> Bool {
+    func shouldSkipMissing(_ url: URL, scope: UploadMissingScope) -> Bool {
       logger.warning("Upload source missing: \(url.path, privacy: .public)")
-      if let decision = missingDecision {
-        return decision == .ignore
+      if ignoreAllMissing {
+        return true
       }
-
-      let decision = missingItemHandler(
-        UploadMissingContext(url: url, scope: scope, destinationLabel: destinationLabel)
-      )
-      if decision == .ignore && scope != .singleSelection {
-        missingDecision = .ignore
-      }
+      let context = UploadMissingContext(url: url, scope: scope, destinationLabel: destinationLabel)
+      let decision = missingItemHandler(context)
+      ignoreAllMissing = decision == .ignore && scope != .singleSelection
       return decision == .ignore
     }
 
-    func handleFile(_ file: UploadFileReference) throws {
+    func upload(_ file: UploadFileReference) throws {
       try fileHandler(file)
-      uploadedCount += 1
-      if uploadedCount == 1 {
-        singleUploadedItemName = file.sourceURL.lastPathComponent
-      } else {
-        singleUploadedItemName = nil
-      }
+      result.uploadedCount += 1
+      result.firstUploadedItemName = result.firstUploadedItemName ?? file.sourceURL.lastPathComponent
     }
 
-    for url in filteredUrls {
+    for url in urls {
       var isDirectory: ObjCBool = false
-      let exists = FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory)
-      guard exists else {
-        let scope: UploadMissingScope = isSingleSelection ? .singleSelection : .multipleSelection
-        if !shouldContinueAfterMissing(url: url, scope: scope) {
-          return UploadProcessingResult(
-            uploadedCount: uploadedCount,
-            singleUploadedItemName: singleUploadedItemName,
-            canceled: true
-          )
-        }
-        continue
-      }
-
-      if isDirectory.boolValue {
+      if !FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) {
+        result.canceled = !shouldSkipMissing(url, scope: urls.count == 1 ? .singleSelection : .multipleSelection)
+      } else if isDirectory.boolValue {
         try directoryStartHandler?(url)
-        let canceled = try processDirectory(
-          directoryURL: url,
-          shouldContinueAfterMissing: shouldContinueAfterMissing,
-          fileHandler: handleFile
-        )
-        if canceled {
-          return UploadProcessingResult(
-            uploadedCount: uploadedCount,
-            singleUploadedItemName: singleUploadedItemName,
-            canceled: true
-          )
-        }
+        result.canceled = try uploadDirectory(url, shouldSkipMissing: shouldSkipMissing, upload: upload)
       } else {
-        try handleFile(
-          UploadFileReference(
-            sourceURL: url,
-            rootDirectoryName: nil,
-            relativeDirectoryComponents: []
-          )
-        )
+        try upload(UploadFileReference(sourceURL: url))
+      }
+      if result.canceled {
+        break
       }
     }
-
-    return UploadProcessingResult(
-      uploadedCount: uploadedCount,
-      singleUploadedItemName: singleUploadedItemName,
-      canceled: false
-    )
+    return result
   }
 
   static func promptForMissingItem(_ context: UploadMissingContext) -> UploadMissingDecision {
-    let title = "File not found"
     let path = context.url.path
-
-    switch context.scope {
-    case .singleSelection:
-      let message = "Selected item could not be found:\n\(path)\nUpload canceled."
+    if context.scope == .singleSelection {
       _ = NSAlert.showWarningDialog(
-        title: title,
-        message: message,
+        title: "File not found",
+        message: "Selected item could not be found:\n\(path)\nUpload canceled.",
         primaryButton: "Cancel",
         secondaryButton: nil
       )
       return .cancel
-    case .multipleSelection, .directoryContents:
-      let message = "Missing item while uploading to \(context.destinationLabel):\n\(path)\nIgnore and Continue will skip this item."
-      let response = NSAlert.showWarningDialog(
-        title: title,
-        message: message,
-        primaryButton: "Cancel",
-        secondaryButton: "Ignore and Continue"
-      )
-      return response == .alertSecondButtonReturn ? .ignore : .cancel
     }
+    let response = NSAlert.showWarningDialog(
+      title: "File not found",
+      message: """
+        Missing item while uploading to \(context.destinationLabel):
+        \(path)
+        Ignore and Continue will skip this item.
+        """,
+      primaryButton: "Cancel",
+      secondaryButton: "Ignore and Continue"
+    )
+    return response == .alertSecondButtonReturn ? .ignore : .cancel
   }
 
-  private static func processDirectory(
-    directoryURL: URL,
-    shouldContinueAfterMissing: (URL, UploadMissingScope) -> Bool,
-    fileHandler: (UploadFileReference) throws -> Void
+  /// Uploads every regular file under `directoryURL`. Returns true when the user canceled.
+  private static func uploadDirectory(
+    _ directoryURL: URL,
+    shouldSkipMissing: (URL, UploadMissingScope) -> Bool,
+    upload: (UploadFileReference) throws -> Void
   ) throws -> Bool {
-    let rootDirectoryName = directoryURL.lastPathComponent
     let rootPath = directoryURL.standardizedFileURL.path
-    let rootPathWithSlash = rootPath.hasSuffix("/") ? rootPath : rootPath + "/"
-    let resourceKeys: Set<URLResourceKey> = [.isRegularFileKey]
-
+    let rootPrefix = rootPath.hasSuffix("/") ? rootPath : rootPath + "/"
     guard let enumerator = FileManager.default.enumerator(
       at: directoryURL,
-      includingPropertiesForKeys: Array(resourceKeys),
-      options: [],
+      includingPropertiesForKeys: [.isRegularFileKey],
       errorHandler: { url, error in
         logger.error(
           "Upload enumeration error at \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public)"
@@ -227,46 +151,31 @@ struct UploadHelpers {
       return false
     }
 
-    for case let fileUrl as URL in enumerator {
-      if fileUrl.lastPathComponent == ".DS_Store" {
-        continue
-      }
-
-      let resourceValues: URLResourceValues
+    for case let fileURL as URL in enumerator where fileURL.lastPathComponent != ".DS_Store" {
+      let isRegularFile: Bool
       do {
-        resourceValues = try fileUrl.resourceValues(forKeys: resourceKeys)
+        isRegularFile = try fileURL.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true
       } catch {
         logger.warning(
-          "Upload source missing or unreadable: \(fileUrl.path, privacy: .public) error: \(error.localizedDescription, privacy: .public)"
+          "Upload source unreadable: \(fileURL.path, privacy: .public) \(error.localizedDescription, privacy: .public)"
         )
-        if !shouldContinueAfterMissing(fileUrl, .directoryContents) {
-          return true
+        if shouldSkipMissing(fileURL, .directoryContents) {
+          continue
         }
-        continue
+        return true
       }
 
-      guard resourceValues.isRegularFile == true else {
+      let filePath = fileURL.standardizedFileURL.path
+      guard isRegularFile, filePath.hasPrefix(rootPrefix) else {
         continue
       }
-
-      let filePath = fileUrl.standardizedFileURL.path
-      guard filePath.hasPrefix(rootPathWithSlash) else {
-        continue
-      }
-      let relativePath = String(filePath.dropFirst(rootPathWithSlash.count))
-      let relativeComponents = relativePath.split(separator: "/").map(String.init)
-      guard !relativeComponents.isEmpty else { continue }
-      let relativeDirComponents = Array(relativeComponents.dropLast())
-
-      try fileHandler(
-        UploadFileReference(
-          sourceURL: fileUrl,
-          rootDirectoryName: rootDirectoryName,
-          relativeDirectoryComponents: relativeDirComponents
-        )
-      )
+      let relativeComponents = filePath.dropFirst(rootPrefix.count).split(separator: "/").map(String.init)
+      try upload(UploadFileReference(
+        sourceURL: fileURL,
+        rootDirectoryName: directoryURL.lastPathComponent,
+        relativeDirectoryComponents: Array(relativeComponents.dropLast())
+      ))
     }
-
     return false
   }
 }

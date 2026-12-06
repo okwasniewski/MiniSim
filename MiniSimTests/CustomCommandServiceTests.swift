@@ -1,50 +1,18 @@
-@testable import MiniSim // Adjust this import to match your actual module name
+@testable import MiniSim
 import XCTest
 
 class CustomCommandServiceTests: XCTestCase {
   class ADB: ADBProtocol {
-    static var shell: ShellProtocol = Shell()
-
-    static func sendText(device: Device, text: String) throws {}
-
-    static func push(device: Device, sourcePath: String, destinationPath: String) throws {}
-
-    static func broadcastMediaScan(device: Device, path: String) throws {}
-
-    static func directoryExists(device: Device, path: String) throws -> Bool {
-      false
+    static func getAdbPath() throws -> String {
+      "mocked_adb_path"
     }
-
-    static func launchLogCat(device: Device) throws {}
 
     static func getAndroidHome() throws -> String {
       "mocked_android_home"
     }
 
-    static func getAdbId(for deviceName: String) throws -> String {
-      if deviceName == "Nexus_5X_API_28" {
-        throw NSError(domain: "ADBError", code: 1, userInfo: nil)
-      }
-      return "mock_adb_id_for_\(deviceName)"
-    }
-
-    static func checkAndroidHome(path: String, fileManager: FileManager) throws -> Bool {
-      true
-    }
-
-    static func isAccesibilityOn(deviceId: String) -> Bool {
-      false
-    }
-
-    static func toggleAccesibility(deviceId: String) {
-    }
-
-    static func getEmulatorPath() throws -> String {
-      ""
-    }
-
-    static func getAdbPath() throws -> String {
-      "mocked_adb_path"
+    static func runningEmulators() throws -> [String: String] {
+      [:]
     }
   }
 
@@ -127,7 +95,7 @@ class CustomCommandServiceTests: XCTestCase {
 
     XCTAssertNoThrow(try CustomCommandService.runCustomCommand(device, command: command))
 
-    let expectedCommand = "\(DeviceConstants.ProcessPaths.xcrun.rawValue) test-id TestDevice"
+    let expectedCommand = "\(DeviceConstants.xcrun) test-id TestDevice"
     XCTAssertEqual(shellStub.lastExecutedCommand, expectedCommand)
   }
 

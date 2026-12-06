@@ -5,34 +5,38 @@
 //  Created by Anton Kolchunov on 11.10.23.
 //
 
-import Cocoa
 import Foundation
 
-protocol SubMenuItem { }
+struct SubMenuAction {
+    let tag: SubMenuItems.Tags
+    let title: String
+    let symbol: String
+    var needBootedDevice = false
+    var bootsDevice = false
+    var isDestructive = false
+    var toolTip: String?
 
-protocol SubMenuActionItem: SubMenuItem {
-    var title: String { get }
-    var tag: Int { get }
-    var needBootedDevice: Bool { get }
-    var bootsDevice: Bool { get }
-    var isDestructive: Bool { get }
-    var image: NSImage? { get }
-    var toolTip: String? { get }
-}
-
-extension SubMenuActionItem {
-    var isDestructive: Bool {
-        false
-    }
-
-    var toolTip: String? {
-        nil
+    func isVisible(deviceBooted: Bool) -> Bool {
+        deviceBooted ? !bootsDevice : !needBootedDevice
     }
 }
 
-protocol SubMenuSectionItem: SubMenuItem {
-    var title: String { get }
-    var needBootedDevice: Bool { get }
+extension SubMenuAction {
+    init(command: Command) {
+        self.init(
+            tag: .customCommand,
+            title: command.name,
+            symbol: command.icon,
+            needBootedDevice: command.needBootedDevice,
+            bootsDevice: command.bootsDevice ?? false
+        )
+    }
+}
+
+/// Actions shown together in a device submenu, separated from other groups.
+struct SubMenuGroup {
+    var title: String?
+    let actions: [SubMenuAction]
 }
 
 enum SubMenuItems {
@@ -51,235 +55,108 @@ enum SubMenuItems {
         case customCommand = 200
     }
 
-    struct Separator: SubMenuItem { }
+    static let copyName = SubMenuAction(
+        tag: .copyName,
+        title: NSLocalizedString("Copy name", comment: ""),
+        symbol: "square.and.arrow.up"
+    )
+    static let copyID = SubMenuAction(
+        tag: .copyID,
+        title: NSLocalizedString("Copy ID", comment: ""),
+        symbol: "doc.on.doc",
+        needBootedDevice: true
+    )
+    static let copyUDID = SubMenuAction(
+        tag: .copyID,
+        title: NSLocalizedString("Copy UDID", comment: ""),
+        symbol: "doc.on.doc"
+    )
+    static let coldBoot = SubMenuAction(
+        tag: .coldBoot,
+        title: NSLocalizedString("Cold boot", comment: ""),
+        symbol: "sunrise.fill",
+        bootsDevice: true
+    )
+    static let noAudio = SubMenuAction(
+        tag: .noAudio,
+        title: NSLocalizedString("Run without audio", comment: ""),
+        symbol: "speaker.slash.fill",
+        bootsDevice: true
+    )
+    static let toggleA11y = SubMenuAction(
+        tag: .toggleA11y,
+        title: NSLocalizedString("Toggle accessibility", comment: ""),
+        symbol: "figure.walk.circle.fill",
+        needBootedDevice: true
+    )
+    static let paste = SubMenuAction(
+        tag: .paste,
+        title: NSLocalizedString("Paste clipboard to device", comment: ""),
+        symbol: "keyboard",
+        needBootedDevice: true
+    )
+    static let logcat = SubMenuAction(
+        tag: .logcat,
+        title: NSLocalizedString("Launch logcat", comment: ""),
+        symbol: "terminal",
+        needBootedDevice: true
+    )
+    static let uploadToDownloads = SubMenuAction(
+        tag: .upload,
+        title: NSLocalizedString("Upload...", comment: ""),
+        symbol: "tray.and.arrow.up",
+        needBootedDevice: true,
+        toolTip: NSLocalizedString("Upload file/folder to internal storage Downloads folder", comment: "")
+    )
+    static let uploadToFiles = SubMenuAction(
+        tag: .upload,
+        title: NSLocalizedString("Upload...", comment: ""),
+        symbol: "tray.and.arrow.up",
+        needBootedDevice: true
+    )
+    static let openInFinder = SubMenuAction(
+        tag: .localFiles,
+        title: NSLocalizedString("Open in Finder", comment: ""),
+        symbol: "folder",
+        needBootedDevice: true
+    )
+    static let shutdown = SubMenuAction(
+        tag: .shutdown,
+        title: NSLocalizedString("Shutdown", comment: ""),
+        symbol: "power",
+        needBootedDevice: true
+    )
+    static let delete = SubMenuAction(
+        tag: .delete,
+        title: NSLocalizedString("Delete", comment: ""),
+        symbol: "trash",
+        isDestructive: true
+    )
 
-    struct SectionTitle: SubMenuSectionItem {
-        let title: String
-        let needBootedDevice: Bool
+    static func groups(platform: Platform, deviceType: DeviceType) -> [SubMenuGroup] {
+        let localFiles = NSLocalizedString("Local Files", comment: "")
+        switch (platform, deviceType) {
+        case (.ios, .physical):
+            return [SubMenuGroup(actions: [copyName, copyUDID])]
+        case (.ios, .virtual):
+            return [
+                SubMenuGroup(actions: [copyName, copyUDID]),
+                SubMenuGroup(title: localFiles, actions: [uploadToFiles, openInFinder]),
+                SubMenuGroup(actions: [shutdown, delete])
+            ]
+        case (.android, .physical):
+            return [
+                SubMenuGroup(actions: [copyName, copyID]),
+                SubMenuGroup(actions: [toggleA11y, paste, logcat]),
+                SubMenuGroup(title: localFiles, actions: [uploadToDownloads])
+            ]
+        case (.android, .virtual):
+            return [
+                SubMenuGroup(actions: [copyName, copyID]),
+                SubMenuGroup(actions: [coldBoot, noAudio, toggleA11y, paste, logcat]),
+                SubMenuGroup(title: localFiles, actions: [uploadToDownloads]),
+                SubMenuGroup(actions: [shutdown, delete])
+            ]
+        }
     }
-
-    struct CopyName: SubMenuActionItem {
-        let title = NSLocalizedString("Copy name", comment: "")
-        let tag = Tags.copyName.rawValue
-        let bootsDevice = false
-        let needBootedDevice = false
-        let image = NSImage(
-            systemSymbolName: "square.and.arrow.up",
-            accessibilityDescription: "Copy name"
-        )
-    }
-
-    struct CopyID: SubMenuActionItem {
-        let title = NSLocalizedString("Copy ID", comment: "")
-        let tag = Tags.copyID.rawValue
-        let bootsDevice = false
-        let needBootedDevice = true
-        let image = NSImage(
-            systemSymbolName: "doc.on.doc",
-            accessibilityDescription: "Copy ID"
-        )
-    }
-
-    struct CopyUDID: SubMenuActionItem {
-        let title = NSLocalizedString("Copy UDID", comment: "")
-        let tag = Tags.copyID.rawValue
-        let bootsDevice = false
-        let needBootedDevice = false
-        let image = NSImage(
-            systemSymbolName: "doc.on.doc",
-            accessibilityDescription: "Copy UDID"
-        )
-    }
-
-    struct ColdBoot: SubMenuActionItem {
-        let title = NSLocalizedString("Cold boot", comment: "")
-        let tag = Tags.coldBoot.rawValue
-        let bootsDevice = true
-        let needBootedDevice = false
-        let image = NSImage(
-            systemSymbolName: "sunrise.fill",
-            accessibilityDescription: "Cold boot"
-        )
-    }
-
-    struct NoAudio: SubMenuActionItem {
-        let title = NSLocalizedString("Run without audio", comment: "")
-        let tag = Tags.noAudio.rawValue
-        let bootsDevice = true
-        let needBootedDevice = false
-        let image = NSImage(
-            systemSymbolName: "speaker.slash.fill",
-            accessibilityDescription: "Run without audio"
-        )
-    }
-
-    struct ToggleA11y: SubMenuActionItem {
-        let title = NSLocalizedString("Toggle accessibility", comment: "")
-        let tag = Tags.toggleA11y.rawValue
-        let bootsDevice = false
-        let needBootedDevice = true
-        let image = NSImage(
-            systemSymbolName: "figure.walk.circle.fill",
-            accessibilityDescription: "Toggle accessibility"
-        )
-    }
-
-    struct Paste: SubMenuActionItem {
-        let title = NSLocalizedString("Paste clipboard to device", comment: "")
-        let tag = Tags.paste.rawValue
-        let bootsDevice = false
-        let needBootedDevice = true
-        let image = NSImage(
-            systemSymbolName: "keyboard",
-            accessibilityDescription: "Keyboard"
-        )
-    }
-
-    struct Upload: SubMenuActionItem {
-        let title = NSLocalizedString("Upload...", comment: "")
-        let tag = Tags.upload.rawValue
-        let bootsDevice = false
-        let needBootedDevice = true
-        let image = NSImage(
-            systemSymbolName: "tray.and.arrow.up",
-            accessibilityDescription: "Upload"
-        )
-        let toolTip: String? = NSLocalizedString(
-            "Upload file/folder to internal storage Downloads folder",
-            comment: ""
-        )
-    }
-
-    struct UploadToFiles: SubMenuActionItem {
-        let title = NSLocalizedString("Upload...", comment: "")
-        let tag = Tags.upload.rawValue
-        let bootsDevice = false
-        let needBootedDevice = true
-        let image = NSImage(
-            systemSymbolName: "tray.and.arrow.up",
-            accessibilityDescription: "Upload"
-        )
-    }
-
-    struct LocalFiles: SubMenuActionItem {
-        let title = NSLocalizedString("Open in Finder", comment: "")
-        let tag = Tags.localFiles.rawValue
-        let bootsDevice = false
-        let needBootedDevice = true
-        let image = NSImage(
-            systemSymbolName: "folder",
-            accessibilityDescription: "Local Files"
-        )
-    }
-
-    struct Shutdown: SubMenuActionItem {
-        let title = NSLocalizedString("Shutdown", comment: "")
-        let tag = Tags.shutdown.rawValue
-        let bootsDevice = false
-        let needBootedDevice = true
-        let image = NSImage(
-            systemSymbolName: "power",
-            accessibilityDescription: "Shutdown"
-        )
-    }
-
-    struct Delete: SubMenuActionItem {
-        let title = NSLocalizedString("Delete", comment: "")
-        let tag = Tags.delete.rawValue
-        let bootsDevice = false
-        let needBootedDevice = false
-        let isDestructive = true
-        let image = NSImage(
-            systemSymbolName: "trash",
-            accessibilityDescription: "Delete"
-        )
-    }
-
-    struct LaunchLogCat: SubMenuActionItem {
-        let title = NSLocalizedString("Launch logcat", comment: "")
-        let tag = Tags.logcat.rawValue
-        let bootsDevice = false
-        let needBootedDevice = true
-        let image = NSImage(
-            systemSymbolName: "terminal",
-            accessibilityDescription: "Launch Logcat"
-        )
-    }
-}
-
-extension SubMenuItems {
-  static func items(platform: Platform, deviceType: DeviceType) -> [SubMenuItem] {
-    switch (platform, deviceType) {
-    case (.ios, .physical):
-      return [
-        CopyName(),
-        CopyUDID()
-      ]
-    case (.ios, .virtual):
-      return [
-        CopyName(),
-        CopyUDID(),
-
-        Separator(),
-
-        SectionTitle(
-            title: NSLocalizedString("Local Files", comment: ""),
-            needBootedDevice: true
-        ),
-        UploadToFiles(),
-        LocalFiles(),
-
-        Separator(),
-
-        Shutdown(),
-        Delete()
-      ]
-    case (.android, .physical):
-      return [
-        CopyName(),
-        CopyID(),
-
-        Separator(),
-
-        ToggleA11y(),
-        Paste(),
-        LaunchLogCat(),
-
-        Separator(),
-
-        SectionTitle(
-            title: NSLocalizedString("Local Files", comment: ""),
-            needBootedDevice: true
-        ),
-        Upload()
-      ]
-
-    case (.android, .virtual):
-      return [
-        CopyName(),
-        CopyID(),
-
-        Separator(),
-
-        ColdBoot(),
-        NoAudio(),
-        ToggleA11y(),
-        Paste(),
-        LaunchLogCat(),
-
-        Separator(),
-
-        SectionTitle(
-            title: NSLocalizedString("Local Files", comment: ""),
-            needBootedDevice: true
-        ),
-        Upload(),
-
-        Separator(),
-
-        Shutdown(),
-        Delete()
-      ]
-    }
-  }
 }

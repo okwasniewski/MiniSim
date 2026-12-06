@@ -37,48 +37,25 @@ class DeviceDiscoveryTests: XCTestCase {
 
     _ = try androidDiscovery.getDevices(type: .physical)
     _ = try androidDiscovery.getDevices(type: .virtual)
-    _ = try androidDiscovery.getDevices()
 
-    XCTAssertTrue(shellStub.lastExecutedCommand.contains("adb"))
-  }
-
-  func testAndroidCheckSetup() throws {
-    shellStub.mockedExecute = { _, _, _ in
-      "/path/to/android/sdk"
-    }
-
-    XCTAssertNoThrow(try androidDiscovery.checkSetup())
+    XCTAssertTrue(shellStub.lastExecutedCommand.hasSuffix("emulator"))
   }
 
   // iOS Tests
   func testIOSDeviceDiscoveryCommands() throws {
-    throw XCTSkip("TODO: Test is failing on CI")
-
+    var calls: [[String]] = []
     shellStub.mockedExecute = { command, arguments, _ in
-      XCTAssertEqual(command, DeviceConstants.ProcessPaths.xcrun.rawValue)
-      if arguments.contains("devicectl") {
-        XCTAssertTrue(arguments.contains("list"))
-        XCTAssertTrue(arguments.contains("devices"))
-        return ""
-      }
-      if arguments.contains("simctl") {
-        XCTAssertEqual(arguments, ["simctl", "list", "devices", "available"])
-        return "mock simctl output"
-      }
-      XCTFail("Unexpected arguments: \(arguments)")
-      return ""
+      XCTAssertEqual(command, DeviceConstants.xcrun)
+      calls.append(arguments)
+      return arguments.contains("simctl") ? #"{"devices": {}}"# : ""
     }
 
-    _ = try iosDiscovery.getDevices(type: .physical)
-    _ = try iosDiscovery.getDevices(type: .virtual)
-    _ = try iosDiscovery.getDevices()
+    XCTAssertEqual(try iosDiscovery.getDevices(type: .physical), [])
+    XCTAssertEqual(try iosDiscovery.getDevices(type: .virtual), [])
 
-    XCTAssertTrue(shellStub.lastExecutedCommand.contains("xcrun"))
-  }
-
-  func testIOSCheckSetup() throws {
-    let xcrunPath = DeviceConstants.ProcessPaths.xcrun.rawValue
-    XCTAssertNoThrow(try iosDiscovery.checkSetup())
-    XCTAssertTrue(FileManager.default.fileExists(atPath: xcrunPath))
+    XCTAssertEqual(calls.count, 2)
+    XCTAssertEqual(Array(calls[0].prefix(4)), ["devicectl", "list", "devices", "-j"])
+    XCTAssertEqual(calls[0].count, 5, "JSON output path must be a separate argument")
+    XCTAssertEqual(calls[1], ["simctl", "list", "devices", "available", "-j"])
   }
 }

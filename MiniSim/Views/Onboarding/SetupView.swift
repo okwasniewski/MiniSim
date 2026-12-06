@@ -9,7 +9,6 @@ import SwiftUI
 
 struct SetupView: View {
     var goToNextPage: () -> Void
-    @State private var isLoading = true
     @State private var isXcodeSetupCorrect = true
     @State private var isAndroidSetupCorrect = true
 
@@ -17,39 +16,17 @@ struct SetupView: View {
     @AppStorage(UserDefaults.Keys.enableAndroidEmulators, store: .standard) var enableAndroidEmulators = true
 
     var canContinue: Bool {
-        let enableiOS = enableiOSSimulators ? isXcodeSetupCorrect : true
-        let enableAndroid = enableAndroidEmulators ? isAndroidSetupCorrect : true
-        return enableiOS && enableAndroid
-    }
-
-    func checkXcode() {
-        if !enableiOSSimulators {
-            return
-        }
-      isXcodeSetupCorrect = (try? IOSDeviceDiscovery().checkSetup()) != nil
-    }
-
-    func checkAndroidStudio() {
-        do {
-          if (try? AndroidDeviceDiscovery().checkSetup()) != nil {
-            UserDefaults.standard.androidHome = try ADB.getAndroidHome()
-          }
-        } catch {
-            isAndroidSetupCorrect = false
-        }
+        (!enableiOSSimulators || isXcodeSetupCorrect) && (!enableAndroidEmulators || isAndroidSetupCorrect)
     }
 
     func checkSetup() {
-        isLoading = true
-        checkAndroidStudio()
-        checkXcode()
-        isLoading = false
-    }
-
-    var setupItemSubTitle: String {
-        isXcodeSetupCorrect ?
-        "Everything is running correctly." :
-        "Something is wrong with your setup. Please check if Xcode is installed correctly."
+        isXcodeSetupCorrect = FileManager.default.fileExists(atPath: DeviceConstants.xcrun)
+        if let androidHome = try? ADB.getAndroidHome(), (try? ADB.checkAndroidHome(path: androidHome)) == true {
+            UserDefaults.standard.androidHome = androidHome
+            isAndroidSetupCorrect = true
+        } else {
+            isAndroidSetupCorrect = false
+        }
     }
 
     var body: some View {
@@ -65,10 +42,11 @@ struct SetupView: View {
                 SetupItemView(
                     imageName: "xcode",
                     title: "Xcode",
-                    subTitle: setupItemSubTitle
+                    subTitle: isXcodeSetupCorrect ?
+                    "Everything is running correctly." :
+                        "Something is wrong with your setup. Please check if Xcode is installed correctly."
                 ) {
                 }
-                .redacted(reason: isLoading ? .placeholder : [])
             }
 
             if enableAndroidEmulators {
@@ -83,7 +61,6 @@ struct SetupView: View {
                         AndroidPathInput { isAndroidSetupCorrect = $0 }
                     }
                 }
-                .redacted(reason: isLoading ? .placeholder : [])
             }
             HStack {
                 Spacer()

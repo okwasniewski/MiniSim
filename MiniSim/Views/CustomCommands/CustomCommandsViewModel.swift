@@ -9,7 +9,9 @@ import Foundation
 
 extension CustomCommands {
     class ViewModel: ObservableObject {
-        @Published var commands: [Command] = []
+        @Published var commands = UserDefaults.standard.commands {
+            didSet { UserDefaults.standard.commands = commands }
+        }
         @Published var selectedPlatform = Platform.android
         @Published var showForm = false
         @Published var selection: Command.ID?
@@ -22,35 +24,16 @@ extension CustomCommands {
             commands.filter { $0.platform == selectedPlatform }
         }
 
-        func saveData() {
-            let data = try? JSONEncoder().encode(commands)
-            UserDefaults.standard.commands = data
-        }
-
-        func loadData() {
-            guard let paramData = UserDefaults.standard.commands else { return }
-            if let decodedData = try? JSONDecoder().decode([Command].self, from: paramData) {
-                commands = decodedData
-            }
-        }
-
         func deleteCommands(item: Command.ID?) {
             commands.removeAll { $0.id == item }
-            saveData()
         }
 
-        func handleForm(command: Command, prevCommand: Command?) {
-            if let prevCommand {
-                guard let index = commands.firstIndex(of: prevCommand) else {
-                    return
-                }
-                commands.remove(at: index)
-                commands.insert(command, at: index)
+        func handleForm(command: Command) {
+            if let index = commands.firstIndex(where: { $0.id == command.id }) {
+                commands[index] = command
             } else {
                 commands.append(command)
             }
-
-            saveData()
             showForm = false
         }
     }

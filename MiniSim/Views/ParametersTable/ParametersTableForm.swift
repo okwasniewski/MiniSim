@@ -7,12 +7,11 @@
 
 import CodeEditor
 import SwiftUI
-import SymbolPicker
 
 struct ParametersTableForm: View {
     var parameter: Parameter?
     var allParameters: [Parameter]
-    var onSubmit: (_ parameter: Parameter, _ prevParameter: Parameter?) -> Void
+    var onSubmit: (Parameter) -> Void
 
     @Environment(\.dismiss) var dismiss
     @Environment(\.colorScheme) var colorScheme
@@ -36,23 +35,12 @@ struct ParametersTableForm: View {
             .toggleStyle(.switch)
 
             HStack {
-                HStack {
-                    Button("Cancel") {
-                        dismiss()
-                        viewModel.clearForm()
-                    }
+                Button("Cancel") {
+                    dismiss()
                 }
                 Spacer()
                 Button(parameter != nil ? "Update" : "Add") {
-                    onSubmit(
-                        Parameter(
-                            title: viewModel.title,
-                            command: viewModel.command,
-                            enabled: viewModel.enabled
-                        ),
-                        parameter
-                    )
-                    viewModel.clearForm()
+                    onSubmit(viewModel.result)
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(viewModel.disableForm)
@@ -63,14 +51,7 @@ struct ParametersTableForm: View {
         .padding()
         .frame(minWidth: 550, minHeight: 250)
         .onAppear {
-            if let parameter {
-                viewModel.onAppear(
-                    title: parameter.title,
-                    command: parameter.command,
-                    enabled: parameter.enabled
-                )
-            }
-            viewModel.onAppear(allCommands: allParameters, isUpdating: parameter != nil)
+            viewModel.load(parameter, allParameters: allParameters)
         }
     }
 }

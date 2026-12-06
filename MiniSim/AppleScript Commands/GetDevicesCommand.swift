@@ -21,7 +21,7 @@ class GetDevicesCommand: NSScriptCommand {
         }
 
         do {
-            return try self.encode(DeviceServiceFactory.getDeviceDiscoveryService(platform: platform).getDevices(type: deviceType))
+            return try encode(DeviceDiscovery.service(for: platform).getDevices(type: deviceType))
         } catch {
             scriptErrorNumber = NSInternalScriptError
             return nil

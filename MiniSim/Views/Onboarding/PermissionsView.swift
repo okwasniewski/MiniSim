@@ -27,58 +27,28 @@ struct PermissionsView: View {
             )
 
             Spacer()
-            VStack(alignment: .leading) {
-                Label("Accessibility", systemImage: "figure.roll")
-                    .font(.headline)
-                    .padding(.bottom, 2)
-                HStack {
-                    Text("""
-                         App uses accessibility api in order to focus devices instead of
-                         trying to open them one more time
-                         """)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer()
-                    if !hasA11yAccess {
-                        Button("Request") {
-                            hasA11yAccess = AccessibilityElement.hasA11yAccess(prompt: true)
-                        }
-                    } else {
-                        Image(systemName: "checkmark.circle.fill")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 20, height: 20)
-                            .foregroundColor(.green)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+            PermissionRow(
+                title: "Accessibility",
+                systemImage: "figure.roll",
+                description: """
+                    App uses accessibility api in order to focus devices instead of
+                    trying to open them one more time
+                    """,
+                isGranted: hasA11yAccess
+            ) {
+                hasA11yAccess = AccessibilityElement.hasA11yAccess(prompt: true)
             }
-            .onboardingContainer()
 
-            VStack(alignment: .leading) {
-                Label("Notifications", systemImage: "bell.fill")
-                    .font(.headline)
-                    .padding(.bottom, 2)
-                HStack {
-                    Text("App shows local notifications when action is completed.")
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer()
-                    if !hasNotificationsAccess {
-                        Button("Request") {
-                            Task {
-                                hasNotificationsAccess = await requestNotifications()
-                            }
-                        }
-                    } else {
-                        Image(systemName: "checkmark.circle.fill")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 20, height: 20)
-                            .foregroundColor(.green)
-                    }
+            PermissionRow(
+                title: "Notifications",
+                systemImage: "bell.fill",
+                description: "App shows local notifications when action is completed.",
+                isGranted: hasNotificationsAccess
+            ) {
+                Task {
+                    hasNotificationsAccess = await requestNotifications()
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .onboardingContainer()
 
             Spacer()
             OnboardingButton("Start using MiniSim!") {
@@ -100,5 +70,37 @@ struct PermissionsView: View {
                 hasNotificationsAccess = await requestNotifications()
             }
         }
+    }
+}
+
+private struct PermissionRow: View {
+    let title: String
+    let systemImage: String
+    let description: String
+    let isGranted: Bool
+    let request: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            Label(title, systemImage: systemImage)
+                .font(.headline)
+                .padding(.bottom, 2)
+            HStack {
+                Text(description)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                if isGranted {
+                    Image(systemName: "checkmark.circle.fill")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 20, height: 20)
+                        .foregroundColor(.green)
+                } else {
+                    Button("Request", action: request)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .onboardingContainer()
     }
 }
