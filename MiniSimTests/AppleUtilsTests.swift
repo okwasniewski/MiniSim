@@ -79,146 +79,84 @@ class AppleUtilsTests: XCTestCase {
     waitForExpectations(timeout: 5, handler: nil)
   }
 
-  private func stubXcodeSelect(developerDir: String = "/Applications/Xcode.app/Contents/Developer") {
-    shellStub.mockedExecute = { command, _, _ in
-      if command == DeviceConstants.ProcessPaths.xcodeSelect.rawValue {
-        return developerDir
-      }
-      return ""
+  private let developerDir = "/Applications/Xcode.app/Contents/Developer"
+  private let simulatorPath = "/Applications/Xcode.app/Contents/Developer/Applications/Simulator.app"
+  private let deviceHubPath = "/Applications/Xcode.app/Contents/Applications/DeviceHub.app"
+
+  private func stubXcode(installedApp: String?) {
+    shellStub.mockedExecute = { [developerDir] command, _, _ in
+      command == DeviceConstants.ProcessPaths.xcodeSelect.rawValue ? developerDir : ""
     }
+    AppleUtils.fileExists = { $0 == installedApp }
   }
 
   func testLaunchSimulatorAppWhenNotRunning() {
     let uuid = "test-uuid"
-    mockWorkspace.mockRunningApplications = [] // Simulator not running
-    stubXcodeSelect()
-    // Xcode 26 and earlier: Simulator.app is present.
-    AppleUtils.fileExists = { $0.hasSuffix("Developer/Applications/Simulator.app") }
-
-    XCTAssertFalse(try AppleUtils.launchSimulatorApp(uuid: uuid))
-
-    XCTAssertEqual(shellStub.lastExecutedCommand, DeviceConstants.ProcessPaths.open.rawValue)
-    XCTAssertEqual(shellStub.lastPassedArguments, [
-      "-a",
-      "/Applications/Xcode.app/Contents/Developer/Applications/Simulator.app",
-      "--args",
-      "-CurrentDeviceUDID",
-      uuid
-    ])
-  }
-
-  func testLaunchSimulatorAppIgnoresLingeringTrampolineOnLegacyXcode() {
-    let uuid = "test-uuid"
-    // SimulatorTrampoline keeps running after Simulator.app quits, so it must not
-    // count as "the simulator app is already running".
-    mockWorkspace.mockRunningApplications = [
-      MockNSRunningApplication(bundleIdentifier: "com.apple.CoreSimulator.SimulatorTrampoline")
-    ]
-    stubXcodeSelect()
-    AppleUtils.fileExists = { $0.hasSuffix("Developer/Applications/Simulator.app") }
-
-    XCTAssertFalse(try AppleUtils.launchSimulatorApp(uuid: uuid))
-
-    XCTAssertEqual(shellStub.lastExecutedCommand, DeviceConstants.ProcessPaths.open.rawValue)
-  }
-
-  private func stubDeviceHubOnly() {
-    // Xcode 27 removed Simulator.app; only Device Hub exists.
-    AppleUtils.fileExists = { $0.hasSuffix("Contents/Applications/DeviceHub.app") }
-  }
-
-  func testLaunchSimulatorAppUsesDeepLinkOnXcode27() {
-    let uuid = "test-uuid"
     mockWorkspace.mockRunningApplications = []
-    stubXcodeSelect()
-    stubDeviceHubOnly()
+    stubXcode(installedApp: simulatorPath)
 
-    XCTAssertTrue(try AppleUtils.launchSimulatorApp(uuid: uuid))
+    XCTAssertNoThrow(try AppleUtils.launchSimulatorApp(uuid: uuid))
 
-    // Device Hub ignores -CurrentDeviceUDID; the devices:// link targets the device.
-    XCTAssertEqual(shellStub.lastExecutedCommand, DeviceConstants.ProcessPaths.open.rawValue)
-    XCTAssertEqual(shellStub.lastPassedArguments, ["devices://device/open?id=\(uuid)"])
-  }
-
-  func testLaunchSimulatorAppFallsBackToOpeningDeviceHubWhenDeepLinkFails() {
-    let uuid = "test-uuid"
-    mockWorkspace.mockRunningApplications = []
-    stubDeviceHubOnly()
-    // Fresh Xcode installs may not have Device Hub's devices:// scheme in the
-    // LaunchServices database yet, so `open devices://…` exits non-zero.
-    shellStub.mockedExecute = { command, arguments, _ in
-      if command == DeviceConstants.ProcessPaths.xcodeSelect.rawValue {
-        return "/Applications/Xcode.app/Contents/Developer"
-      }
-      if command == DeviceConstants.ProcessPaths.open.rawValue,
-         arguments.first?.hasPrefix("devices://") == true {
-        throw NSError(domain: "TestError", code: 1)
-      }
-      return ""
-    }
-
-    XCTAssertTrue(try AppleUtils.launchSimulatorApp(uuid: uuid))
-
-    XCTAssertEqual(shellStub.lastExecutedCommand, DeviceConstants.ProcessPaths.open.rawValue)
-    XCTAssertEqual(shellStub.lastPassedArguments, [
-      "-a",
-      "/Applications/Xcode.app/Contents/Applications/DeviceHub.app"
-    ])
-  }
-
-  func testLaunchSimulatorAppDeepLinksEvenWhenDeviceHubAlreadyRunning() {
-    let uuid = "other-uuid"
-    // Device Hub already showing some other device: the deep link is what switches
-    // focus, so it must still fire rather than returning early.
-    mockWorkspace.mockRunningApplications = [
-      MockNSRunningApplication(bundleIdentifier: DeviceConstants.BundleID.deviceHub.rawValue)
-    ]
-    stubXcodeSelect()
-    stubDeviceHubOnly()
-
-    XCTAssertTrue(try AppleUtils.launchSimulatorApp(uuid: uuid))
-
-    XCTAssertEqual(shellStub.lastPassedArguments, ["devices://device/open?id=\(uuid)"])
-  }
-
-  func testLaunchSimulatorAppOpensDeviceHubWithoutDeepLinkWhenUuidIsEmpty() {
-    mockWorkspace.mockRunningApplications = []
-    stubXcodeSelect()
-    stubDeviceHubOnly()
-
-    XCTAssertTrue(try AppleUtils.launchSimulatorApp(uuid: ""))
-
-    XCTAssertEqual(shellStub.lastPassedArguments, [
-      "-a",
-      "/Applications/Xcode.app/Contents/Applications/DeviceHub.app"
-    ])
-  }
-
-  func testLaunchSimulatorAppThrowsWhenNoSimulatorAppInstalled() {
-    mockWorkspace.mockRunningApplications = []
-    stubXcodeSelect()
-    AppleUtils.fileExists = { _ in false }
-
-    XCTAssertThrowsError(try AppleUtils.launchSimulatorApp(uuid: "test-uuid")) { error in
-      XCTAssertEqual(error as? DeviceError, DeviceError.xcodeError)
-    }
+    XCTAssertEqual(shellStub.lastExecutedCommand, "\(simulatorPath)/Contents/MacOS/Simulator")
+    XCTAssertEqual(shellStub.lastPassedArguments, ["--args", "-CurrentDeviceUDID", uuid])
   }
 
   func testLaunchSimulatorAppWhenAlreadyRunning() {
-    let uuid = "test-uuid"
-    mockWorkspace.mockRunningApplications = [
-      MockNSRunningApplication(bundleIdentifier: DeviceConstants.BundleID.simulator.rawValue)
-    ]
-    stubXcodeSelect()
-    AppleUtils.fileExists = { $0.hasSuffix("Developer/Applications/Simulator.app") }
+    mockWorkspace.mockRunningApplications = [MockNSRunningApplication(bundleIdentifier: "com.apple.iphonesimulator")]
+    stubXcode(installedApp: simulatorPath)
 
-    XCTAssertFalse(try AppleUtils.launchSimulatorApp(uuid: uuid))
+    XCTAssertNoThrow(try AppleUtils.launchSimulatorApp(uuid: "test-uuid"))
 
     XCTAssertEqual(
       shellStub.lastExecutedCommand,
       DeviceConstants.ProcessPaths.xcodeSelect.rawValue,
-      "Should resolve the app but never re-open Simulator.app when it is already running"
+      "Should not launch Simulator.app again when it is already running"
     )
+  }
+
+  func testLaunchSimulatorAppDeepLinksIntoDeviceHub() {
+    let uuid = "test-uuid"
+    mockWorkspace.mockRunningApplications = []
+    stubXcode(installedApp: deviceHubPath)
+
+    XCTAssertNoThrow(try AppleUtils.launchSimulatorApp(uuid: uuid))
+
+    XCTAssertEqual(shellStub.lastExecutedCommand, DeviceConstants.ProcessPaths.open.rawValue)
+    XCTAssertEqual(shellStub.lastPassedArguments, ["-a", deviceHubPath, "devices://device/open?id=\(uuid)"])
+  }
+
+  func testLaunchSimulatorAppDeepLinksWhenDeviceHubAlreadyRunning() {
+    let uuid = "other-uuid"
+    mockWorkspace.mockRunningApplications = [MockNSRunningApplication(bundleIdentifier: "com.apple.dt.Devices")]
+    stubXcode(installedApp: deviceHubPath)
+
+    XCTAssertNoThrow(try AppleUtils.launchSimulatorApp(uuid: uuid))
+
+    XCTAssertEqual(shellStub.lastPassedArguments, ["-a", deviceHubPath, "devices://device/open?id=\(uuid)"])
+  }
+
+  func testLaunchSimulatorAppOpensDeviceHubWithoutDeepLinkWhenUuidIsEmpty() {
+    mockWorkspace.mockRunningApplications = []
+    stubXcode(installedApp: deviceHubPath)
+
+    XCTAssertNoThrow(try AppleUtils.launchSimulatorApp(uuid: ""))
+
+    XCTAssertEqual(shellStub.lastPassedArguments, ["-a", deviceHubPath])
+  }
+
+  func testSimulatorAppPrefersSimulatorOverDeviceHub() {
+    AppleUtils.fileExists = { _ in true }
+
+    XCTAssertEqual(AppleUtils.simulatorApp(developerDir: developerDir), .simulator(path: simulatorPath))
+  }
+
+  func testLaunchSimulatorAppThrowsWhenNoSimulatorAppInstalled() {
+    mockWorkspace.mockRunningApplications = []
+    stubXcode(installedApp: nil)
+
+    XCTAssertThrowsError(try AppleUtils.launchSimulatorApp(uuid: "test-uuid")) { error in
+      XCTAssertEqual(error as? DeviceError, DeviceError.xcodeError)
+    }
   }
 
   func testLaunchSimulatorAppWithXcodeError() {

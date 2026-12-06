@@ -15,9 +15,4 @@ enum DeviceConstants {
     case simulator = "Simulator.app"
     case deviceHub = "DeviceHub.app"
   }
-
-  enum BundleID: String {
-    case simulator = "com.apple.iphonesimulator"
-    case deviceHub = "com.apple.dt.Devices"
-  }
 }
