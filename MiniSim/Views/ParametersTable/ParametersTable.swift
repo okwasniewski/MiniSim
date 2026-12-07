@@ -53,9 +53,6 @@ struct ParametersTable: View {
                 .keyboardShortcut("n", modifiers: .command)
             }
         }
-        .onAppear {
-            viewModel.loadData()
-        }
         .sheet(isPresented: $viewModel.showForm) {
             ParametersTableForm(
                 parameter: viewModel.selectedParameter,

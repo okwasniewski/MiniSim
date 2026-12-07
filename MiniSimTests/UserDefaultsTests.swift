@@ -32,8 +32,8 @@ final class UserDefaultsTests: XCTestCase {
     }
 
     func testDefaultValues() {
-        XCTAssertEqual(UserDefaults.standard.parameters, nil)
-        XCTAssertEqual(UserDefaults.standard.commands, nil)
+        XCTAssertEqual(UserDefaults.standard.parameters, [])
+        XCTAssertEqual(UserDefaults.standard.commands, [])
         XCTAssertEqual(UserDefaults.standard.androidHome, nil)
         XCTAssertEqual(UserDefaults.standard.isOnboardingFinished, false)
         XCTAssertEqual(UserDefaults.standard.enableiOSSimulators, true)
@@ -43,13 +43,9 @@ final class UserDefaultsTests: XCTestCase {
 
     func testChangingParameters() {
         let parameters: [Parameter] = [.init(title: "First", command: "adb reverse")]
-        let data = try? JSONEncoder().encode(parameters)
-        UserDefaults.standard.parameters = data
+        UserDefaults.standard.parameters = parameters
 
-        let newParameters = UserDefaults.standard.parameters
-        let decoded = try? JSONDecoder().decode([Parameter].self, from: newParameters!)
-
-        XCTAssertEqual(parameters, decoded)
+        XCTAssertEqual(UserDefaults.standard.parameters, parameters)
     }
 
     func testChanging() {

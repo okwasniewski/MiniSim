@@ -16,6 +16,9 @@ enum DeviceError: Error, Equatable {
     // Throw when there was an error with Android command / configuration
     case androidStudioError
 
+    // Throw when an action is not available for the device's platform
+    case unsupportedAction
+
     // Throw in all other cases
     case unexpected(code: Int)
 }
@@ -45,6 +48,11 @@ extension DeviceError: LocalizedError {
                     environment variable is in PATH.
                     """,
                     comment: "Android Studio error"
+                )
+            case .unsupportedAction:
+                return NSLocalizedString(
+                    "This action is not available for this device.",
+                    comment: "Unsupported action"
                 )
             case .unexpected:
                 return NSLocalizedString(

@@ -9,7 +9,7 @@ class MockNSWorkspace: NSWorkspace {
   }
 }
 
-class MockNSRunningApplication: NSRunningApplication {
+class MockNSRunningApplication: NSRunningApplication, @unchecked Sendable {
   let mockBundleIdentifier: String?
 
   init(bundleIdentifier: String?) {
@@ -44,7 +44,7 @@ class AppleUtilsTests: XCTestCase {
   func testClearDerivedData() {
     let expectation = self.expectation(description: "Completion handler called")
 
-    shellStub.mockedExecute = { command, _, _ in
+    shellStub.mockedExecute = { command, _ in
       if command.contains("du -sh") {
         return "100M    \(DeviceConstants.derivedDataLocation)"
       }
@@ -66,7 +66,7 @@ class AppleUtilsTests: XCTestCase {
   func testClearDerivedDataWithError() {
     let expectation = self.expectation(description: "Completion handler called")
 
-    shellStub.mockedExecute = { _, _, _ in
+    shellStub.mockedExecute = { _, _ in
       throw NSError(domain: "TestError", code: 1, userInfo: nil)
     }
 
@@ -84,8 +84,8 @@ class AppleUtilsTests: XCTestCase {
   private let deviceHubPath = "/Applications/Xcode.app/Contents/Applications/DeviceHub.app"
 
   private func stubXcode(installedApp: String?) {
-    shellStub.mockedExecute = { [developerDir] command, _, _ in
-      command == DeviceConstants.ProcessPaths.xcodeSelect.rawValue ? developerDir : ""
+    shellStub.mockedExecute = { [developerDir] command, _ in
+      command == DeviceConstants.xcodeSelect ? developerDir : ""
     }
     AppleUtils.fileExists = { $0 == installedApp }
   }
@@ -109,7 +109,7 @@ class AppleUtilsTests: XCTestCase {
 
     XCTAssertEqual(
       shellStub.lastExecutedCommand,
-      DeviceConstants.ProcessPaths.xcodeSelect.rawValue,
+      DeviceConstants.xcodeSelect,
       "Should not launch Simulator.app again when it is already running"
     )
   }
@@ -121,7 +121,7 @@ class AppleUtilsTests: XCTestCase {
 
     XCTAssertNoThrow(try AppleUtils.launchSimulatorApp(uuid: uuid))
 
-    XCTAssertEqual(shellStub.lastExecutedCommand, DeviceConstants.ProcessPaths.open.rawValue)
+    XCTAssertEqual(shellStub.lastExecutedCommand, DeviceConstants.open)
     XCTAssertEqual(shellStub.lastPassedArguments, ["-a", deviceHubPath, "devices://device/open?id=\(uuid)"])
   }
 
@@ -160,7 +160,7 @@ class AppleUtilsTests: XCTestCase {
   }
 
   func testLaunchSimulatorAppWithXcodeError() {
-    shellStub.mockedExecute = { _, _, _ in
+    shellStub.mockedExecute = { _, _ in
       throw DeviceError.xcodeError
     }
 

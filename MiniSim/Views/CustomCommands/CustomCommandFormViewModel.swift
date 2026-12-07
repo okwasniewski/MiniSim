@@ -9,65 +9,53 @@ import Foundation
 
 extension CustomCommandForm {
     class ViewModel: ObservableObject {
-        @Published var availableVariables = Variables.common
         @Published var commandName = ""
         @Published var command = ""
         @Published var needsBootedDevice = false
         @Published var bootsDevice = false
         @Published var platform = Platform.android
         @Published var icon = "info"
-
         @Published var iconPickerPresented = false
 
-        var allCommands: [Command] = []
-        var isUpdating = false
+        private var id = UUID()
+        private var takenNames: Set<String> = []
 
-        func onAppear(
-            commandName: String = "",
-            command: String = "",
-            needsBootedDevice: Bool = false,
-            bootsDevice: Bool = false,
-            platform: Platform = Platform.android,
-            icon: String = "info",
-            iconPickerPresented: Bool = false
-        ) {
-            self.commandName = commandName
-            self.command = command
-            self.needsBootedDevice = needsBootedDevice
-            self.bootsDevice = bootsDevice
-            self.platform = platform
-            self.icon = icon
-            self.iconPickerPresented = iconPickerPresented
-        }
-
-        func onAppear(allCommands: [Command], isUpdating: Bool = false) {
-            self.allCommands = allCommands
-            self.isUpdating = isUpdating
-            self.updateAvailableVariables()
+        var availableVariables: [Variables] {
+            var variables = Variables.common + (platform == .ios ? Variables.ios : Variables.android)
+            if needsBootedDevice && platform == .android {
+                variables.append(.adbId)
+            }
+            return variables
         }
 
         var disableForm: Bool {
-            let containsCommand = allCommands
-                .map { $0.name.lowercased() }
-                .contains { $0 == commandName.lowercased() }
-            let hasDuplicatedName = !isUpdating && containsCommand
-            return commandName.isEmpty || command.isEmpty || hasDuplicatedName
+            commandName.isEmpty || command.isEmpty || takenNames.contains(commandName.lowercased())
         }
 
-        func clearForm() {
-            commandName = ""
-            command = ""
-            needsBootedDevice = false
-            icon = "info"
+        var result: Command {
+            Command(
+                id: id,
+                name: commandName,
+                command: command,
+                icon: icon,
+                platform: platform,
+                needBootedDevice: needsBootedDevice,
+                bootsDevice: bootsDevice
+            )
         }
 
-        func updateAvailableVariables() {
-            var variables = Variables.common
-            variables.append(contentsOf: platform == .ios ? Variables.ios : Variables.android)
-            availableVariables = variables
-            if needsBootedDevice && platform == .android {
-               availableVariables.append(Variables.adbId)
+        func load(_ existing: Command?, allCommands: [Command]) {
+            takenNames = Set(allCommands.filter { $0.id != existing?.id }.map { $0.name.lowercased() })
+            guard let existing else {
+                return
             }
+            id = existing.id
+            commandName = existing.name
+            command = existing.command
+            needsBootedDevice = existing.needBootedDevice
+            bootsDevice = existing.bootsDevice ?? false
+            platform = existing.platform
+            icon = existing.icon
         }
     }
 }

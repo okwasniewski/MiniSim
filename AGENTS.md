@@ -53,11 +53,13 @@ pnpm test:e2e    # or: pnpm exec e2e run tests/onboarding.e2e.ts:18
 
 ## Linting
 
-SwiftLint is integrated via SPM. Config in `.swiftlint.yml`.
+SwiftLint runs as a build plugin (`SwiftLintPlugins`). Config in `.swiftlint.yml`.
+CI runs `swiftlint lint --strict` with the version pinned in `Package.resolved`, so
+warnings fail the build.
 
 ```bash
 # Run SwiftLint
-swiftlint
+swiftlint lint --strict
 
 # Auto-fix issues
 swiftlint --fix
@@ -94,28 +96,27 @@ import UserNotifications
 ```
 
 ### Naming Conventions
-- Types: `PascalCase` (e.g., `DeviceService`, `ActionFactory`)
+- Types: `PascalCase` (e.g., `DeviceDiscovery`, `ActionExecutor`)
 - Variables/functions: `camelCase`
 - Enums: `PascalCase` for type, `camelCase` for cases
 - Protocols: Suffix with `Protocol` for dependency injection (e.g., `ShellProtocol`, `ADBProtocol`)
 - `id` and `ID` are allowed as identifier names
 
 ### Types and Protocols
-- Use protocols for dependency injection and testability
-- Prefer `struct` for data models, `class` for services with state
+- Use protocols only where tests inject a fake (e.g., `ShellProtocol`, `ADBProtocol`)
+- Prefer `struct` for data models, caseless `enum` for stateless helpers with static members
 - Use `final class` when inheritance is not needed
+- Switch on `Platform` where behavior differs instead of adding per-platform types or factories
 
 ```swift
-protocol DeviceServiceCommon {
-  var shell: ShellProtocol { get set }
-  var device: Device { get }
-  func deleteDevice() throws
+protocol ShellProtocol {
+  @discardableResult func execute(command: String, arguments: [String], atPath: String) throws -> String
 }
 
-struct Device: Hashable, Codable {
+struct Device: Hashable, Encodable {
   var name: String
   var identifier: String?
-  var booted: Bool
+  var booted = false
 }
 ```
 
@@ -159,17 +160,18 @@ extension CustomCommands {
 - File naming: `TypeName+Feature.swift` (e.g., `UserDefaults+Configuration.swift`)
 - One extension purpose per file
 
-### Factory Pattern
-- Use factory classes for creating platform-specific implementations
-- Follow `ActionFactory` pattern for iOS/Android differentiation
+### Device Submenu Actions
+- Declare the item as a `SubMenuAction` in `SubMenuItems` and add it to the right `groups(platform:deviceType:)`
+- Handle its tag in `ActionExecutor.perform`, which switches exhaustively over tag and platform
 
 ```swift
-class AndroidActionFactory: ActionFactory {
-  static func createAction(for tag: SubMenuItems.Tags, ...) -> any Action {
-    switch tag {
-    case .copyName: return CopyNameAction(device: device)
-    }
-  }
+switch (tag, device.platform) {
+case (.copyName, _):
+  NSPasteboard.general.copyToPasteboard(text: device.name)
+case (.paste, .android):
+  try ADB.sendText(device: device, text: text)
+case (.paste, .ios):
+  throw DeviceError.unsupportedAction
 }
 ```
 
@@ -211,12 +213,14 @@ class ADBTests: XCTestCase {
 - Main thread assertions available via `Thread+Asserts.swift`
 
 ## Dependencies (SPM)
+Pin packages to versions (`upToNextMajorVersion`), never branches. Minimum macOS is 13.
 - `KeyboardShortcuts` - Global keyboard shortcuts
-- `LaunchAtLogin` - Login item management
+- `LaunchAtLogin` (LaunchAtLogin-Modern) - Login item management via `SMAppService`
 - `Sparkle` - Auto-updates
-- `ShellOut` - Shell command execution
 - `CodeEditor` - Code editing in preferences
 - `SymbolPicker` - SF Symbol picker
 - `Settings` - Preferences window
 - `AcknowList` - Acknowledgements
-- `SwiftLint` - Linting (build plugin)
+- `SwiftLintPlugins` - Linting (build plugin, prebuilt binary)
+
+Shell commands go through `Shell` (`Process` running `bash -c`), not a package.

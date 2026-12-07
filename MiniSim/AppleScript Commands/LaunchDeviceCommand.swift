@@ -15,26 +15,12 @@ class LaunchDeviceCommand: NSScriptCommand {
             return nil
         }
 
-        do {
-            var devices: [Device] = []
-            try devices.append(contentsOf: DeviceServiceFactory.getDeviceDiscoveryService(platform: .ios).getDevices())
-            try devices.append(contentsOf: DeviceServiceFactory.getDeviceDiscoveryService(platform: .android).getDevices())
-
-            guard let device = devices.first(where: { $0.name == deviceName }) else {
-                scriptErrorNumber = NSInternalScriptError
-                return nil
-            }
-
-            if device.booted {
-                device.focus()
-                return nil
-            }
-
-            try? device.launch()
-            return nil
-        } catch {
+        guard let devices = try? DeviceDiscovery.devices(platforms: [.ios, .android]),
+              let device = devices.first(where: { $0.name == deviceName }) else {
             scriptErrorNumber = NSInternalScriptError
             return nil
         }
+        device.launchOrFocus()
+        return nil
     }
 }

@@ -79,32 +79,29 @@ final class ADBTests: XCTestCase {
     )
   }
 
-  func testGetAdbId() throws {
-    shellStub.mockedExecute = { command, _, _ in
-      if command.contains("devices") {
+  func testRunningEmulators() throws {
+    shellStub.mockedExecute = { _, arguments in
+      switch arguments {
+      case ["devices"]:
         return """
-                List of devices attached
-                emulator-5554    device
-                emulator-5556    device
-                """
+          List of devices attached
+          emulator-5554    device
+          emulator-5556    device
+          R58M123          device
+          """
+      case ["-s", "emulator-5554", "emu", "avd", "name"]:
+        return "Pixel_XL_API_32\nOK"
+      case ["-s", "emulator-5556", "emu", "avd", "name"]:
+        return "Pixel_9_API_37\nOK"
+      default:
+        XCTFail("Unexpected arguments: \(arguments)")
+        return ""
       }
-
-      if command.contains("avd name") {
-        return """
-                Pixel_XL_API_32
-                OK
-                """
-      }
-
-      return ""
     }
-    let adbId = try ADB.getAdbId(for: "Pixel_XL_API_32")
 
-    XCTAssertEqual(adbId, "emulator-5554")
+    let emulators = try ADB.runningEmulators()
 
-    XCTAssertThrowsError(
-      try ADB.getAdbId(for: "Pixel_Not_Found")
-    )
+    XCTAssertEqual(emulators, ["Pixel_XL_API_32": "emulator-5554", "Pixel_9_API_37": "emulator-5556"])
   }
 
   func testIsAccesibilityOn() throws {
@@ -112,7 +109,7 @@ final class ADBTests: XCTestCase {
     isA11yOn = ADB.isAccesibilityOn(deviceId: "emulator-5544")
     XCTAssertFalse(isA11yOn)
 
-    shellStub.mockedExecute = { _, _, _ in
+    shellStub.mockedExecute = { _, _ in
       "com.google.android.marvin.talkback/com.google.android.marvin.talkback.TalkBackService"
     }
     isA11yOn = ADB.isAccesibilityOn(deviceId: "emulator-5544")
@@ -121,19 +118,31 @@ final class ADBTests: XCTestCase {
 
   func testToggle11y() {
     UserDefaults.standard.androidHome = "adbPath"
-    let expectedCommand = """
-        adbPath/platform-tools/adb -s emulator-5544 shell settings put secure enabled_accessibility_services com.google.android.marvin.talkback/com.google.android.marvin.talkback.TalkBackService
-        """
 
     ADB.toggleAccesibility(deviceId: "emulator-5544")
-    XCTAssertEqual(shellStub.lastExecutedCommand, expectedCommand)
-    XCTAssertEqual(shellStub.lastPassedArguments, [])
+
+    XCTAssertEqual(shellStub.lastExecutedCommand, "adbPath/platform-tools/adb")
+    XCTAssertEqual(
+      shellStub.lastPassedArguments,
+      ["-s", "emulator-5544", "shell", "settings", "put", "secure", "enabled_accessibility_services", ADB.talkbackOn]
+    )
+  }
+
+  func testSendTextQuotesForDeviceShell() throws {
+    let device = Device(name: "Pixel", identifier: "emulator-5554", booted: true, platform: .android, type: .virtual)
+
+    try ADB.sendText(device: device, text: "it's $HOME")
+
+    XCTAssertEqual(
+      shellStub.lastPassedArguments,
+      ["-s", "emulator-5554", "shell", "input", "text", "'it'\"'\"'s%s$HOME'"]
+    )
   }
 
   func testPushWithSpacesPassesFullArguments() throws {
-    var calls: [(command: String, arguments: [String], path: String)] = []
-    shellStub.mockedExecute = { command, arguments, path in
-      calls.append((command: command, arguments: arguments, path: path))
+    var calls: [(command: String, arguments: [String])] = []
+    shellStub.mockedExecute = { command, arguments in
+      calls.append((command: command, arguments: arguments))
       return ""
     }
 
@@ -153,7 +162,7 @@ final class ADBTests: XCTestCase {
     XCTAssertEqual(calls.count, 2)
     XCTAssertEqual(
       calls[0].arguments,
-      ["-s", "emulator-5554", "shell", "mkdir", "-p", "\"/sdcard/Download/backup mahdi\""]
+      ["-s", "emulator-5554", "shell", "mkdir", "-p", "'/sdcard/Download/backup mahdi'"]
     )
     XCTAssertEqual(
       calls[1].arguments,

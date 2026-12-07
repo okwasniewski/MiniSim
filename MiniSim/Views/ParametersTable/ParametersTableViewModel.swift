@@ -9,7 +9,9 @@ import Foundation
 
 extension ParametersTable {
     class ViewModel: ObservableObject {
-        @Published var parameters: [Parameter] = []
+        @Published var parameters = UserDefaults.standard.parameters {
+            didSet { UserDefaults.standard.parameters = parameters }
+        }
         @Published var showForm = false
         @Published var selection: Parameter.ID?
 
@@ -17,45 +19,22 @@ extension ParametersTable {
             parameters.first { $0.id == selection }
         }
 
-        func saveData() {
-            let data = try? JSONEncoder().encode(parameters)
-            UserDefaults.standard.parameters = data
-        }
-
-        func loadData() {
-            guard let paramData = UserDefaults.standard.parameters else { return }
-            if let decodedData = try? JSONDecoder().decode([Parameter].self, from: paramData) {
-                parameters = decodedData
-            }
-        }
-
         func deleteParameter(item: Parameter.ID?) {
             parameters.removeAll { $0.id == item }
-            saveData()
         }
 
         func toggleEnabled(item: Parameter.ID?) {
-            guard let index = parameters.firstIndex(where: { $0.id == item }) else {
-                return
+            if let index = parameters.firstIndex(where: { $0.id == item }) {
+                parameters[index].enabled.toggle()
             }
-            var parameter = parameters.remove(at: index)
-            parameter.enabled.toggle()
-            parameters.insert(parameter, at: index)
-            saveData()
         }
 
-        func handleForm(parameter: Parameter, prevParameter: Parameter?) {
-            if let prevParameter {
-                guard let index = parameters.firstIndex(of: prevParameter) else {
-                    return
-                }
-                parameters.remove(at: index)
-                parameters.insert(parameter, at: index)
+        func handleForm(parameter: Parameter) {
+            if let index = parameters.firstIndex(where: { $0.id == parameter.id }) {
+                parameters[index] = parameter
             } else {
                 parameters.append(parameter)
             }
-
-            saveData()
             showForm = false
         }
     }

@@ -9,49 +9,34 @@ import Settings
 import SwiftUI
 
 struct Preferences: View {
-    @State var menuImageSelected: String = "iphone"
-    @State private var preferedTerminal: Terminal
-
-    init() {
-        let userPrefered = UserDefaults.standard.preferedTerminal
-        if let terminal = Terminal(rawValue: userPrefered ?? Terminal.terminal.rawValue) {
-            preferedTerminal = terminal
-        } else {
-            preferedTerminal = Terminal.terminal
-        }
-    }
+    @AppStorage(UserDefaults.Keys.menuImage) private var menuImage = MenuImage.iphone.rawValue
+    @State private var preferredTerminal = Terminal.preferred
 
     var body: some View {
         Settings.Container(contentWidth: 400) {
             Settings.Section(title: "Icon:") {
-                Picker("", selection: $menuImageSelected) {
+                Picker("", selection: $menuImage) {
                     ForEach(MenuImage.allCases, id: \.self) { menuImage in
                         Image(nsImage: menuImage.image ?? NSImage())
                            .tag(menuImage.rawValue)
                     }
                 }
                 .fixedSize(horizontal: true, vertical: false)
-                .onChange(of: menuImageSelected) { _ in
-                    UserDefaults.standard.menuImage = menuImageSelected
-                }
                 Text("The icon displayed in the Menu Bar.")
                     .descriptionText()
             }
             Settings.Section(title: "Preferred Terminal:") {
-                  Picker("", selection: $preferedTerminal) {
-                    let availableTerminal = Terminal.allCases.filter { $0.isAvailable() }
-                    ForEach(availableTerminal, id: \.self) { terminal in
+                  Picker("", selection: $preferredTerminal) {
+                    ForEach(Terminal.allCases.filter(\.isAvailable), id: \.self) { terminal in
                       HStack {
-                        Image(nsImage: terminal.getAppIcon() ?? NSImage())
+                        Image(nsImage: terminal.appIcon)
                         Text(terminal.rawValue)
                       }
-                      .tag(terminal.rawValue)
+                      .tag(terminal)
                     }
                   }
-                  .onChange(of: preferedTerminal) { _ in
-                      UserDefaults.standard.setValue(
-                          preferedTerminal.rawValue, forKey: UserDefaults.Keys.preferedTerminal
-                      )
+                  .onChange(of: preferredTerminal) { terminal in
+                      UserDefaults.standard.preferedTerminal = terminal.rawValue
                   }
                   Text("Users can choose their preferred terminal from the above supported terminal list")
                       .descriptionText()
@@ -74,13 +59,6 @@ struct Preferences: View {
             }
         }
         .frame(minWidth: 650, minHeight: 450)
-        .onAppear {
-            MenuImage.allCases.forEach { image in
-                if UserDefaults.standard.menuImage == image.rawValue {
-                    menuImageSelected = image.rawValue
-                }
-            }
-        }
     }
 
     func resetDefaults() {
@@ -89,10 +67,8 @@ struct Preferences: View {
             message: "This will reset cache and quit the app."
         )
         if shouldReset {
-            let defaults = UserDefaults.standard
-            let dictionary = defaults.dictionaryRepresentation()
-            dictionary.keys.forEach { key in
-                defaults.removeObject(forKey: key)
+            if let bundleIdentifier = Bundle.main.bundleIdentifier {
+                UserDefaults.standard.removePersistentDomain(forName: bundleIdentifier)
             }
             NSApp.terminate(nil)
         }

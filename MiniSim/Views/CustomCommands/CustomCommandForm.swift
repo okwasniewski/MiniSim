@@ -12,7 +12,7 @@ import SymbolPicker
 struct CustomCommandForm: View {
     var command: Command?
     var allCommands: [Command]
-    var onSubmit: (_ command: Command, _ prevCommand: Command?) -> Void
+    var onSubmit: (Command) -> Void
 
     @Environment(\.dismiss) var dismiss
     @Environment(\.colorScheme) var colorScheme
@@ -52,12 +52,6 @@ struct CustomCommandForm: View {
                         }
                     }
                     .font(.subheadline)
-                    .onChange(of: viewModel.needsBootedDevice) { _ in
-                        viewModel.updateAvailableVariables()
-                    }
-                    .onChange(of: viewModel.platform) { _ in
-                        viewModel.updateAvailableVariables()
-                    }
                 }
             }
             HStack {
@@ -95,26 +89,12 @@ struct CustomCommandForm: View {
             .disabled(viewModel.needsBootedDevice)
 
             HStack {
-                HStack {
-                    Button("Cancel") {
-                        dismiss()
-                        viewModel.clearForm()
-                    }
+                Button("Cancel") {
+                    dismiss()
                 }
                 Spacer()
                 Button(command != nil ? "Update" : "Add") {
-                    onSubmit(
-                        Command(
-                            name: viewModel.commandName,
-                            command: viewModel.command,
-                            icon: viewModel.icon,
-                            platform: viewModel.platform,
-                            needBootedDevice: viewModel.needsBootedDevice,
-                            bootsDevice: viewModel.bootsDevice
-                        ),
-                        command
-                    )
-                    viewModel.clearForm()
+                    onSubmit(viewModel.result)
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(viewModel.disableForm)
@@ -128,17 +108,7 @@ struct CustomCommandForm: View {
             SymbolPicker(symbol: $viewModel.icon)
         }
         .onAppear {
-            if let command {
-                viewModel.onAppear(
-                    commandName: command.name,
-                    command: command.command,
-                    needsBootedDevice: command.needBootedDevice,
-                    bootsDevice: command.bootsDevice ?? false,
-                    platform: command.platform,
-                    icon: command.icon
-                )
-            }
-            viewModel.onAppear(allCommands: allCommands, isUpdating: command != nil)
+            viewModel.load(command, allCommands: allCommands)
         }
     }
 }

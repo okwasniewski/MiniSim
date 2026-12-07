@@ -9,8 +9,7 @@ import AppKit
 
 extension NSPasteboard {
     func copyToPasteboard(text: String) {
-        let pasteboard = NSPasteboard.general
-        pasteboard.declareTypes([NSPasteboard.PasteboardType.string], owner: nil)
-        pasteboard.setString(text, forType: NSPasteboard.PasteboardType.string)
+        clearContents()
+        setString(text, forType: .string)
     }
 }

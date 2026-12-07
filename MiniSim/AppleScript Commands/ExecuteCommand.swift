@@ -24,17 +24,13 @@ class ExecuteCommand: NSScriptCommand {
             return nil
         }
 
-        let device = Device(name: deviceName, identifier: deviceId, platform: platform, type: deviceType)
-        let rawTag = Int(tag) ?? 0
-
-        guard let menuItem = SubMenuItems.Tags(rawValue: rawTag) else {
+        guard let tag = Int(tag).flatMap(SubMenuItems.Tags.init(rawValue:)) else {
             return nil
         }
-        let actionExecutor = ActionExecutor()
-        actionExecutor.execute(
-          device: device,
-          commandTag: menuItem,
-          itemName: commandName
+        ActionExecutor().execute(
+            device: Device(name: deviceName, identifier: deviceId, platform: platform, type: deviceType),
+            commandTag: tag,
+            itemName: commandName
         )
 
         return nil

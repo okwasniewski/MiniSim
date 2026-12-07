@@ -12,7 +12,7 @@ class AccessibilityElement {
 
     private let underlyingElement: AXUIElement
 
-    required init(_ axUIElement: AXUIElement) {
+    init(_ axUIElement: AXUIElement) {
         self.underlyingElement = axUIElement
     }
 
@@ -22,20 +22,10 @@ class AccessibilityElement {
 
     func attribute<T>(key: NSAccessibility.Attribute, type: T.Type) -> T? {
         var value: AnyObject?
-        let result = AXUIElementCopyAttributeValue(underlyingElement, key as CFString, &value)
-
-        guard
-            result == .success,
-            let typedValue = value as? T
-        else {
+        guard AXUIElementCopyAttributeValue(underlyingElement, key as CFString, &value) == .success else {
             return nil
         }
-
-        return typedValue
-    }
-
-    func setAttribute(key: String, value: CFTypeRef) {
-        AXUIElementSetAttributeValue(underlyingElement, key as CFString, value)
+        return value as? T
     }
 
     static func forceFocus(pid: pid_t) {
@@ -57,11 +47,6 @@ class AccessibilityElement {
 
     static func allWindowsForPID(_ pid: pid_t) -> [AccessibilityElement] {
         let app = AccessibilityElement(AXUIElementCreateApplication(pid))
-        let windows = app.attribute(key: .windows, type: [AXUIElement].self)
-        guard let windows else {
-            return []
-        }
-
-        return windows.map { AccessibilityElement($0) }
+        return app.attribute(key: .windows, type: [AXUIElement].self)?.map(AccessibilityElement.init) ?? []
     }
 }

@@ -7,8 +7,8 @@
 
 import Foundation
 
-enum DeviceListSection: Int, CaseIterable {
-    case iOSPhysical = 100
+enum DeviceListSection: CaseIterable {
+    case iOSPhysical
     case iOSVirtual
     case androidPhysical
     case androidVirtual
@@ -23,6 +23,19 @@ enum DeviceListSection: Int, CaseIterable {
             return NSLocalizedString("Android Emulators", comment: "")
         case .androidPhysical:
             return NSLocalizedString("Android Devices", comment: "")
+        }
+    }
+
+    func contains(_ device: Device) -> Bool {
+        switch self {
+        case .iOSPhysical:
+            return device.platform == .ios && device.type == .physical
+        case .iOSVirtual:
+            return device.platform == .ios && device.type == .virtual
+        case .androidPhysical:
+            return device.platform == .android && device.type == .physical
+        case .androidVirtual:
+            return device.platform == .android && device.type == .virtual
         }
     }
 }

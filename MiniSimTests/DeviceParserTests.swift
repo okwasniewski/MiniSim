@@ -2,123 +2,22 @@
 import XCTest
 
 class DeviceParserTests: XCTestCase {
-  // Mock ADB class for testing
   class ADB: ADBProtocol {
-    static func sendText(device: Device, text: String) throws {
+    static func getAdbPath() throws -> String {
+      "/mock/adb/path"
     }
-
-    static func push(device: Device, sourcePath: String, destinationPath: String) throws {
-    }
-
-    static func broadcastMediaScan(device: Device, path: String) throws {
-    }
-
-    static func directoryExists(device: Device, path: String) throws -> Bool {
-      false
-    }
-
-    static func launchLogCat(device: Device) throws {
-    }
-
-    static var shell: ShellProtocol = Shell()
 
     static func getAndroidHome() throws -> String {
       ""
     }
 
-    static func getAdbId(for deviceName: String) throws -> String {
-      if deviceName == "Nexus_5X_API_28" {
-        throw NSError(domain: "ADBError", code: 1, userInfo: nil)
-      }
-      return "mock_adb_id_for_\(deviceName)"
+    static func runningEmulators() throws -> [String: String] {
+      ["Pixel_3a_API_30_x86": "emulator-5554", "Pixel_4_API_29": "emulator-5556"]
     }
-
-    static func checkAndroidHome(path: String, fileManager: FileManager) throws -> Bool {
-      true
-    }
-
-    static func isAccesibilityOn(deviceId: String) -> Bool {
-      false
-    }
-
-    static func toggleAccesibility(deviceId: String) {
-    }
-
-    static func getEmulatorPath() throws -> String {
-      ""
-    }
-
-    static func getAdbPath() throws -> String {
-      "/mock/adb/path"
-    }
-  }
-
-  func testDeviceParserFactory() {
-    let iosParser = DeviceParserFactory().getParser(.iosSimulator)
-    XCTAssertTrue(iosParser is IOSSimulatorParser)
-
-    let androidParser = DeviceParserFactory().getParser(.androidEmulator)
-    XCTAssertTrue(androidParser is AndroidEmulatorParser)
   }
 
   func testIOSSimulatorParser() throws {
-    let parser = IOSSimulatorParser()
-    let input = """
-        {
-          "devices" : {
-            "com.apple.CoreSimulator.SimRuntime.iOS-17-5" : [
-              {
-                "name" : "iPhone SE (3rd generation)",
-                "udid" : "957C8A2F-4C12-4732-A4E9-37F8FDD35E3B",
-                "state" : "Booted",
-                "deviceTypeIdentifier" : "com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation",
-                "isAvailable" : true
-              },
-              {
-                "name" : "iPhone 15",
-                "udid" : "7B8464FF-956F-405B-B357-8ED4689E5177",
-                "state" : "Shutdown",
-                "deviceTypeIdentifier" : "com.apple.CoreSimulator.SimDeviceType.iPhone-15",
-                "isAvailable" : true
-              },
-              {
-                "name" : "iPad Pro 11-inch (M4)",
-                "udid" : "7EF89937-90BE-41E5-BD53-03BA6050D63F",
-                "state" : "Shutdown",
-                "deviceTypeIdentifier" : "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-11-inch-M4-8GB",
-                "isAvailable" : true
-              }
-            ],
-            "com.apple.CoreSimulator.SimRuntime.watchOS-26-0" : [
-              {
-                "name" : "Apple Watch Series 11 (46mm)",
-                "udid" : "2E4CC9E0-16C8-4149-9150-B74817AF94A5",
-                "state" : "Shutdown",
-                "deviceTypeIdentifier" : "com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-11-46mm",
-                "isAvailable" : true
-              },
-              {
-                "name" : "iPhone 17 Pro with Apple Watch",
-                "udid" : "B7D730BC-9239-48B3-BA20-6CF5A666B526",
-                "state" : "Shutdown",
-                "deviceTypeIdentifier" : "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
-                "isAvailable" : true
-              }
-            ],
-            "com.apple.CoreSimulator.SimRuntime.visionOS-2-5" : [
-              {
-                "name" : "Apple Vision Pro",
-                "udid" : "CD50D0C6-D8F6-424E-B1C2-1C288EDBBD79",
-                "state" : "Shutdown",
-                "deviceTypeIdentifier" : "com.apple.CoreSimulator.SimDeviceType.Apple-Vision-Pro",
-                "isAvailable" : true
-              }
-            ]
-          }
-        }
-        """
-
-    let devices = parser.parse(input)
+    let devices = IOSSimulatorParser().parse(simctlDevicesJSON)
 
     XCTAssertEqual(devices.count, 6)
 
@@ -170,13 +69,13 @@ class DeviceParserTests: XCTestCase {
     XCTAssertEqual(devices.count, 3)
 
     XCTAssertEqual(devices[0].name, "Pixel_3a_API_30_x86")
-    XCTAssertEqual(devices[0].identifier, "mock_adb_id_for_Pixel_3a_API_30_x86")
+    XCTAssertEqual(devices[0].identifier, "emulator-5554")
     XCTAssertTrue(devices[0].booted)
     XCTAssertEqual(devices[0].platform, .android)
     XCTAssertEqual(devices[0].type, .virtual)
 
     XCTAssertEqual(devices[1].name, "Pixel_4_API_29")
-    XCTAssertEqual(devices[1].identifier, "mock_adb_id_for_Pixel_4_API_29")
+    XCTAssertEqual(devices[1].identifier, "emulator-5556")
     XCTAssertTrue(devices[1].booted)
     XCTAssertEqual(devices[1].platform, .android)
     XCTAssertEqual(devices[1].type, .virtual)
@@ -265,48 +164,11 @@ class DeviceParserTests: XCTestCase {
     devices = parser.parse(unsuccessfulOutcomeInput)
     XCTAssertEqual(devices.count, 0)
 
-    let validInput = """
-      {
-        "info" : {
-          "outcome" : "success",
-        },
-        "result" : {
-          "devices" : [
-            {
-              "connectionProperties" : {
-                "tunnelState" : "connected"
-              },
-              "deviceProperties" : {
-                "name" : "Random iPhone 1",
-                "osVersionNumber" : "17.6.1",
-              },
-              "hardwareProperties" : {
-                "udid" : "xxx-xxx-xxx1"
-              },
-            },
-            {
-              "connectionProperties" : {
-                "tunnelState" : "unavailable"
-              },
-              "deviceProperties" : {
-                "name" : "Random iPhone 2",
-                "osVersionNumber" : "17.6.2",
-              },
-              "hardwareProperties" : {
-                "udid" : "xxx-xxx-xxx2"
-              },
-            }
-          ]
-        }
-      }
-      """
-
-    devices = parser.parse(validInput)
+    devices = parser.parse(devicectlDevicesJSON)
     XCTAssertEqual(devices.count, 2)
 
     XCTAssertEqual(devices[0].name, "Random iPhone 1")
     XCTAssertEqual(devices[0].identifier, "xxx-xxx-xxx1")
-    XCTAssertTrue(devices[0].booted)
     XCTAssertTrue(devices[0].booted)
     XCTAssertEqual(devices[0].version, "17.6.1")
     XCTAssertEqual(devices[0].platform, .ios)
@@ -320,7 +182,7 @@ class DeviceParserTests: XCTestCase {
     XCTAssertEqual(devices[1].type, .physical)
   }
 
-  func filtersOutEmulatorCrashData() {
+  func testFiltersOutEmulatorCrashData() {
     let parser = AndroidEmulatorParser(adb: ADB.self)
     let input = """
         Pixel_3a_API_30_x86
@@ -332,7 +194,7 @@ class DeviceParserTests: XCTestCase {
     XCTAssertEqual(devices.count, 1)
 
     XCTAssertEqual(devices[0].name, "Pixel_3a_API_30_x86")
-    XCTAssertEqual(devices[0].identifier, "mock_adb_id_for_Pixel_3a_API_30_x86")
+    XCTAssertEqual(devices[0].identifier, "emulator-5554")
     XCTAssertTrue(devices[0].booted)
     XCTAssertEqual(devices[0].platform, .android)
     XCTAssertEqual(devices[0].type, .virtual)
@@ -342,49 +204,16 @@ class DeviceParserTests: XCTestCase {
 
   func testAndroidEmulatorParserWithADBFailure() {
     class FailingADB: ADBProtocol {
-      static func sendText(device: Device, text: String) throws {
-      }
-
-      static func push(device: Device, sourcePath: String, destinationPath: String) throws {
-      }
-
-      static func broadcastMediaScan(device: Device, path: String) throws {
-      }
-
-      static func directoryExists(device: Device, path: String) throws -> Bool {
-        false
-      }
-
-      static func launchLogCat(device: Device) throws {
+      static func getAdbPath() throws -> String {
+        throw NSError(domain: "ADBError", code: 1, userInfo: nil)
       }
 
       static func getAndroidHome() throws -> String {
         ""
       }
 
-      static var shell: ShellProtocol = Shell()
-
-      static func getAdbId(for deviceName: String) throws -> String {
+      static func runningEmulators() throws -> [String: String] {
         throw NSError(domain: "ADBError", code: 2, userInfo: nil)
-      }
-
-      static func getAdbPath() throws -> String {
-        throw NSError(domain: "ADBError", code: 1, userInfo: nil)
-      }
-
-      static func checkAndroidHome(path: String, fileManager: FileManager) throws -> Bool {
-        true
-      }
-
-      static func isAccesibilityOn(deviceId: String) -> Bool {
-        false
-      }
-
-      static func toggleAccesibility(deviceId: String) {
-      }
-
-      static func getEmulatorPath() throws -> String {
-        ""
       }
     }
 
@@ -398,3 +227,135 @@ class DeviceParserTests: XCTestCase {
     XCTAssertFalse(devices[0].booted)
   }
 }
+
+final class DeviceParserEdgeCaseTests: XCTestCase {
+  func testAndroidPhysicalDeviceConnectedOverWifi() {
+    let input = """
+      List of devices attached
+      192.168.1.5:5555       device product:a34xdxx model:SM_A346E device:a34x transport_id:7
+      R58M123                unauthorized usb:1-1 transport_id:8
+      """
+
+    let devices = AndroidPhysicalDeviceParser().parse(input)
+
+    XCTAssertEqual(devices.map(\.name), ["SM_A346E"])
+    XCTAssertEqual(devices.first?.identifier, "192.168.1.5:5555")
+  }
+
+  func testIOSPhysicalDeviceParserSkipsSimulators() {
+    let input = """
+      {
+        "info": { "outcome": "success" },
+        "result": {
+          "devices": [
+            {
+              "connectionProperties": { "tunnelState": "connected" },
+              "deviceProperties": { "name": "iPhone", "osVersionNumber": "26.5" },
+              "hardwareProperties": { "udid": "physical-udid", "reality": "physical" }
+            },
+            {
+              "connectionProperties": { "tunnelState": "connected" },
+              "deviceProperties": { "name": "iPhone 17", "osVersionNumber": "26.5" },
+              "hardwareProperties": { "udid": "simulator-udid", "reality": "simulated" }
+            }
+          ]
+        }
+      }
+      """
+
+    let devices = IOSPhysicalDeviceParser().parse(input)
+
+    XCTAssertEqual(devices.map(\.identifier), ["physical-udid"])
+  }
+}
+
+private let simctlDevicesJSON = """
+{
+  "devices" : {
+    "com.apple.CoreSimulator.SimRuntime.iOS-17-5" : [
+      {
+        "name" : "iPhone SE (3rd generation)",
+        "udid" : "957C8A2F-4C12-4732-A4E9-37F8FDD35E3B",
+        "state" : "Booted",
+        "deviceTypeIdentifier" : "com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation",
+        "isAvailable" : true
+      },
+      {
+        "name" : "iPhone 15",
+        "udid" : "7B8464FF-956F-405B-B357-8ED4689E5177",
+        "state" : "Shutdown",
+        "deviceTypeIdentifier" : "com.apple.CoreSimulator.SimDeviceType.iPhone-15",
+        "isAvailable" : true
+      },
+      {
+        "name" : "iPad Pro 11-inch (M4)",
+        "udid" : "7EF89937-90BE-41E5-BD53-03BA6050D63F",
+        "state" : "Shutdown",
+        "deviceTypeIdentifier" : "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-11-inch-M4-8GB",
+        "isAvailable" : true
+      }
+    ],
+    "com.apple.CoreSimulator.SimRuntime.watchOS-26-0" : [
+      {
+        "name" : "Apple Watch Series 11 (46mm)",
+        "udid" : "2E4CC9E0-16C8-4149-9150-B74817AF94A5",
+        "state" : "Shutdown",
+        "deviceTypeIdentifier" : "com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-11-46mm",
+        "isAvailable" : true
+      },
+      {
+        "name" : "iPhone 17 Pro with Apple Watch",
+        "udid" : "B7D730BC-9239-48B3-BA20-6CF5A666B526",
+        "state" : "Shutdown",
+        "deviceTypeIdentifier" : "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
+        "isAvailable" : true
+      }
+    ],
+    "com.apple.CoreSimulator.SimRuntime.visionOS-2-5" : [
+      {
+        "name" : "Apple Vision Pro",
+        "udid" : "CD50D0C6-D8F6-424E-B1C2-1C288EDBBD79",
+        "state" : "Shutdown",
+        "deviceTypeIdentifier" : "com.apple.CoreSimulator.SimDeviceType.Apple-Vision-Pro",
+        "isAvailable" : true
+      }
+    ]
+  }
+}
+"""
+
+private let devicectlDevicesJSON = """
+{
+  "info" : {
+    "outcome" : "success",
+  },
+  "result" : {
+    "devices" : [
+      {
+        "connectionProperties" : {
+          "tunnelState" : "connected"
+        },
+        "deviceProperties" : {
+          "name" : "Random iPhone 1",
+          "osVersionNumber" : "17.6.1",
+        },
+        "hardwareProperties" : {
+          "udid" : "xxx-xxx-xxx1"
+        },
+      },
+      {
+        "connectionProperties" : {
+          "tunnelState" : "unavailable"
+        },
+        "deviceProperties" : {
+          "name" : "Random iPhone 2",
+          "osVersionNumber" : "17.6.2",
+        },
+        "hardwareProperties" : {
+          "udid" : "xxx-xxx-xxx2"
+        },
+      }
+    ]
+  }
+}
+"""

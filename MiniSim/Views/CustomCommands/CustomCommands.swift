@@ -57,9 +57,6 @@ struct CustomCommands: View {
                 .keyboardShortcut("n", modifiers: .command)
             }
         }
-        .onAppear {
-            viewModel.loadData()
-        }
         .frame(minWidth: 650, minHeight: 450)
         .padding()
         .sheet(isPresented: $viewModel.showForm) {

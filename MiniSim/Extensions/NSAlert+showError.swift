@@ -10,15 +10,9 @@ import AppKit
 extension NSAlert {
     static func showError(message: String) {
         DispatchQueue.main.async {
-            let alert = self.init()
+            let alert = NSAlert()
             alert.alertStyle = .warning
-            var messageText = ""
-
-            if let appName = Bundle.main.appName {
-                messageText = "\(appName) - " + String(message.prefix(300))
-            }
-
-            alert.messageText = messageText
+            alert.messageText = "MiniSim - " + String(message.prefix(300))
             alert.icon = NSImage(named: NSImage.cautionName)
             alert.runModal()
         }
@@ -27,43 +21,35 @@ extension NSAlert {
     static func showQuestionDialog(
         title: String,
         message: String,
-        primaryButtonTitle: String = "OK",
+        primaryButton: String = "OK",
         isDestructive: Bool = false
     ) -> Bool {
-        let alert = self.init()
-        alert.messageText = title
-        alert.informativeText = message
-        alert.alertStyle = .warning
-        let primaryButton = alert.addButton(withTitle: primaryButtonTitle)
-        primaryButton.hasDestructiveAction = isDestructive
-        alert.addButton(withTitle: "Cancel")
-        return alert.runModal() == .alertFirstButtonReturn
+        showWarningDialog(
+            title: title,
+            message: message,
+            primaryButton: primaryButton,
+            secondaryButton: "Cancel",
+            isDestructive: isDestructive
+        ) == .alertFirstButtonReturn
     }
 
     static func showWarningDialog(
         title: String,
         message: String,
         primaryButton: String,
-        secondaryButton: String?
+        secondaryButton: String?,
+        isDestructive: Bool = false
     ) -> NSApplication.ModalResponse {
-        let showAlert: () -> NSApplication.ModalResponse = {
-            let alert = self.init()
+        Thread.runOnMain {
+            let alert = NSAlert()
             alert.messageText = title
             alert.informativeText = message
             alert.alertStyle = .warning
-            alert.addButton(withTitle: primaryButton)
+            alert.addButton(withTitle: primaryButton).hasDestructiveAction = isDestructive
             if let secondaryButton {
                 alert.addButton(withTitle: secondaryButton)
             }
             return alert.runModal()
-        }
-
-        if Thread.isMainThread {
-            return showAlert()
-        }
-
-        return DispatchQueue.main.sync {
-            showAlert()
         }
     }
 }

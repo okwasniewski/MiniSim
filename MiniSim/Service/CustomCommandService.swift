@@ -1,25 +1,19 @@
 import Foundation
 
-class CustomCommandService {
+enum CustomCommandService {
   static var shell: ShellProtocol = Shell()
   static var adb: ADBProtocol.Type = ADB.self
 
-  static func getCustomCommands(platform: Platform, userDefaults: UserDefaults = UserDefaults.standard) -> [Command] {
-    guard let commandsData = userDefaults.commands else { return [] }
-    guard let commands = try? JSONDecoder().decode([Command].self, from: commandsData) else {
-      return []
-    }
-
-    return commands.filter { $0.platform == platform }
+  static func getCustomCommands(platform: Platform, userDefaults: UserDefaults = .standard) -> [Command] {
+    userDefaults.commands.filter { $0.platform == platform }
   }
 
   static func getCustomCommand(
     platform: Platform,
     commandName: String,
-    userDefaults: UserDefaults = UserDefaults.standard
+    userDefaults: UserDefaults = .standard
   ) -> Command? {
-    let commands = getCustomCommands(platform: platform, userDefaults: userDefaults)
-    return commands.first { $0.name == commandName }
+    getCustomCommands(platform: platform, userDefaults: userDefaults).first { $0.name == commandName }
   }
 
   static func runCustomCommand(_ device: Device, command: Command) throws {
@@ -36,7 +30,7 @@ class CustomCommandService {
     } else {
       commandToExecute = commandToExecute
         .replacingOccurrences(of: Variables.uuid.rawValue, with: deviceID)
-        .replacingOccurrences(of: Variables.xcrunPath.rawValue, with: DeviceConstants.ProcessPaths.xcrun.rawValue)
+        .replacingOccurrences(of: Variables.xcrunPath.rawValue, with: DeviceConstants.xcrun)
     }
 
     do {

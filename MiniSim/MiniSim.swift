@@ -1,5 +1,5 @@
 //
-//  StatusBarController.swift
+//  MiniSim.swift
 //  MiniSim
 //
 //  Created by Oskar Kwaśniewski on 26/01/2023.
@@ -11,64 +11,24 @@ import SwiftUI
 import UserNotifications
 
 class MiniSim: NSObject {
-    private var menu: Menu!
-
     @objc let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
 
-    private var isOnboardingFinishedObserver: NSKeyValueObservation?
-    private var menuImageObserver: NSKeyValueObservation?
-
+    private var menu: Menu?
+    private var observers: [NSKeyValueObservation] = []
     private lazy var onboarding = Onboarding()
-
-    override init() {
-        super.init()
-
-        setDefaultValues()
-        initObservers()
-
-        setup()
-
-        if UserDefaults.standard.bool(forKey: UserDefaults.Keys.showSettings) {
-            showSettings()
-        }
-    }
-
-    deinit {
-        isOnboardingFinishedObserver?.invalidate()
-        menuImageObserver?.invalidate()
-        NotificationCenter.default.removeObserver(self, name: .commandDidSucceed, object: nil)
-        NotificationCenter.default.removeObserver(self, name: .deviceDeleted, object: nil)
-        NotificationCenter.default.removeObserver(self, name: .deviceShutdown, object: nil)
-    }
 
     private lazy var settingsController = SettingsWindowController(
         panes: [
-            Settings.Pane(
-                identifier: .preferences,
-                title: "Preferences",
-                toolbarIcon: NSImage(systemSymbolName: "gear", accessibilityDescription: "") ?? NSImage()
-            ) {
+            Settings.Pane(identifier: .preferences, title: "Preferences", toolbarIcon: .symbol("gear")) {
                 Preferences()
             },
-            Settings.Pane(
-                identifier: .devices,
-                title: "Devices",
-                toolbarIcon: NSImage(systemSymbolName: "iphone", accessibilityDescription: "") ?? NSImage()
-            ) {
+            Settings.Pane(identifier: .devices, title: "Devices", toolbarIcon: .symbol("iphone")) {
                 Devices()
             },
-            Settings.Pane(
-                identifier: .commands,
-                title: "Commands",
-                toolbarIcon: NSImage(systemSymbolName: "command", accessibilityDescription: "") ?? NSImage()
-            ) {
+            Settings.Pane(identifier: .commands, title: "Commands", toolbarIcon: .symbol("command")) {
                 CustomCommands()
             },
-            Settings.Pane(
-                identifier: .about,
-                title: "About",
-                toolbarIcon: NSImage(systemSymbolName: "info.circle", accessibilityDescription: "") ?? NSImage()
-            ) {
+            Settings.Pane(identifier: .about, title: "About", toolbarIcon: .symbol("info.circle")) {
                 About()
             }
         ],
@@ -76,8 +36,56 @@ class MiniSim: NSObject {
         animated: false
     )
 
+    override init() {
+        super.init()
+
+        UserDefaults.standard.register(defaults: [
+            UserDefaults.Keys.enableAndroidEmulators: true,
+            UserDefaults.Keys.enableiOSSimulators: true,
+            UserDefaults.Keys.preferedTerminal: Terminal.terminal.rawValue
+        ])
+        observers = [
+            UserDefaults.standard.observe(\.isOnboardingFinished, options: .new) { _, _ in
+                if UserDefaults.standard.isOnboardingFinished {
+                    self.setup()
+                    self.onboarding.showPopOver(button: self.statusItem.button)
+                }
+            },
+            UserDefaults.standard.observe(\.menuImage, options: .new) { _, _ in
+                self.setMenuImage()
+            }
+        ]
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(showSuccessCheckmark),
+            name: .commandDidSucceed,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(refreshDevices),
+            name: .devicesChanged,
+            object: nil
+        )
+
+        setup()
+        if UserDefaults.standard.bool(forKey: UserDefaults.Keys.showSettings) {
+            showSettings()
+        }
+    }
+
     func open() {
-        self.statusItem.button?.performClick(self)
+        statusItem.button?.performClick(self)
+    }
+
+    static func showSuccessMessage(title: String, message: String) {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = message
+        UNUserNotificationCenter.current().add(
+            UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
+        )
+        NotificationCenter.default.post(name: .commandDidSucceed, object: nil)
     }
 
     private func showSettings() {
@@ -87,131 +95,80 @@ class MiniSim: NSObject {
     }
 
     private func setup() {
-        if !UserDefaults.standard.isOnboardingFinished {
+        guard UserDefaults.standard.isOnboardingFinished else {
             onboarding.show()
             return
         }
-        menu = Menu()
+        let menu = Menu(footerItems: MainMenuActions.allCases.map(mainMenuItem))
+        self.menu = menu
         statusItem.menu = menu
         setMenuImage()
-
-        if menu.items.isEmpty {
-            menu.populateDefaultMenu()
-            menu.items += mainMenu
-        }
-        menu.updateDevicesList()
+        menu.refreshDevices()
     }
 
-    private func initObservers() {
-        isOnboardingFinishedObserver = UserDefaults.standard.observe(\.isOnboardingFinished, options: .new) { _, _ in
-            if UserDefaults.standard.isOnboardingFinished == true {
-                self.setup()
-                self.onboarding.showPopOver(button: self.statusItem.button)
-            }
-        }
-        menuImageObserver = UserDefaults.standard.observe(\.menuImage, options: .new) { _, _ in
-            self.setMenuImage()
-        }
-
-        let notificationCenter = NotificationCenter.default
-        notificationCenter.addObserver(
-            self,
-            selector: #selector(toggleSuccessCheckmark),
-            name: .commandDidSucceed,
-            object: nil
+    private func mainMenuItem(_ action: MainMenuActions) -> NSMenuItem {
+        let item = NSMenuItem(
+            title: action.title,
+            action: #selector(menuItemAction),
+            keyEquivalent: action.keyEquivalent
         )
-        notificationCenter.addObserver(
-            self,
-            selector: #selector(refreshDevicesList),
-            name: .deviceDeleted,
-            object: nil
-        )
-        notificationCenter.addObserver(
-            self,
-            selector: #selector(refreshDevicesList),
-            name: .deviceShutdown,
-            object: nil
-        )
-    }
-
-    private func setDefaultValues() {
-        UserDefaults.standard.register(defaults: [
-            UserDefaults.Keys.enableAndroidEmulators: true,
-            UserDefaults.Keys.enableiOSSimulators: true,
-            UserDefaults.Keys.preferedTerminal: "Terminal"
-        ])
+        item.target = self
+        item.tag = action.rawValue
+        item.toolTip = action.title
+        return item
     }
 
     private func setMenuImage() {
-        if let button = statusItem.button {
-          button.toolTip = "MiniSim"
-          let itemImage = MenuImage(rawValue: UserDefaults.standard.menuImage)?.image
-          itemImage?.isTemplate = true
-          button.image = itemImage
-        }
+        statusItem.button?.toolTip = "MiniSim"
+        statusItem.button?.image = MenuImage(rawValue: UserDefaults.standard.menuImage)?.image
     }
 
-    @objc private func toggleSuccessCheckmark() {
+    @objc private func showSuccessCheckmark() {
         DispatchQueue.main.async {
-            if let button = self.statusItem.button {
-                let itemImage = NSImage(named: "success_action")
-                itemImage?.size = NSSize(width: 9, height: 15)
-                itemImage?.isTemplate = true
-                button.image = itemImage
-            }
+            let image = NSImage(named: "success_action")
+            image?.size = NSSize(width: 9, height: 15)
+            image?.isTemplate = true
+            self.statusItem.button?.image = image
         }
-
         DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(1)) {
             self.setMenuImage()
         }
     }
 
-    @objc private func refreshDevicesList() {
-        menu?.updateDevicesList()
-    }
-
-    @objc func menuItemAction(_ sender: NSMenuItem) {
-        if let tag = MainMenuActions(rawValue: sender.tag) {
-            switch tag {
-            case .preferences:
-                showSettings()
-            case .quit:
-                NSApp.terminate(sender)
-            case .clearDerrivedData:
-                let shouldDelete = NSAlert.showQuestionDialog(
-                    title: "Are you sure?",
-                    message: "This action will delete derived data from your computer."
-                )
-                if !shouldDelete {
-                    return
-                }
-
-                AppleUtils.clearDerivedData { amountCleared, error in
-                    guard error == nil else {
-                        NSAlert.showError(message: error?.localizedDescription ?? "Failed to clear derived  data.")
-                        return
-                    }
-                    UNUserNotificationCenter.showNotification(
-                        title: "Derived data has been cleared!",
-                        body: "Removed \(amountCleared) of data"
-                    )
-                    NotificationCenter.default.post(name: .commandDidSucceed, object: nil)
-                }
-            }
+    @objc private func refreshDevices() {
+        DispatchQueue.main.async {
+            self.menu?.refreshDevices()
         }
     }
 
-    static func showSuccessMessage(title: String, message: String) {
-      UNUserNotificationCenter.showNotification(title: title, body: message)
-      NotificationCenter.default.post(name: .commandDidSucceed, object: nil)
+    @objc private func menuItemAction(_ sender: NSMenuItem) {
+        switch MainMenuActions(rawValue: sender.tag) {
+        case .preferences:
+            showSettings()
+        case .quit:
+            NSApp.terminate(sender)
+        case .clearDerivedData:
+            clearDerivedData()
+        case nil:
+            break
+        }
     }
 
-    private var mainMenu: [NSMenuItem] {
-        MainMenuActions.allCases.map { item in
-            NSMenuItem(
-                mainMenuItem: item,
-                target: self,
-                action: #selector(menuItemAction)
+    private func clearDerivedData() {
+        guard NSAlert.showQuestionDialog(
+            title: "Are you sure?",
+            message: "This action will delete derived data from your computer."
+        ) else {
+            return
+        }
+        AppleUtils.clearDerivedData { amountCleared, error in
+            if let error {
+                NSAlert.showError(message: error.localizedDescription)
+                return
+            }
+            Self.showSuccessMessage(
+                title: "Derived data has been cleared!",
+                message: "Removed \(amountCleared) of data"
             )
         }
     }
@@ -224,5 +181,11 @@ extension MiniSim: NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         NSApplication.shared.setActivationPolicy(.accessory)
+    }
+}
+
+private extension NSImage {
+    static func symbol(_ name: String) -> NSImage {
+        NSImage(systemSymbolName: name, accessibilityDescription: nil) ?? NSImage()
     }
 }

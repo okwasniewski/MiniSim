@@ -36,14 +36,14 @@ extension UserDefaults {
         set { set(newValue, forKey: Keys.menuImage) }
     }
 
-    public var parameters: Data? {
-        get { object(forKey: Keys.parameters) as? Data }
-        set { set(newValue, forKey: Keys.parameters) }
+    var parameters: [Parameter] {
+        get { decoded(forKey: Keys.parameters) ?? [] }
+        set { set(try? JSONEncoder().encode(newValue), forKey: Keys.parameters) }
     }
 
-    public var commands: Data? {
-        get { object(forKey: Keys.commands) as? Data }
-        set { set(newValue, forKey: Keys.commands) }
+    var commands: [Command] {
+        get { decoded(forKey: Keys.commands) ?? [] }
+        set { set(try? JSONEncoder().encode(newValue), forKey: Keys.commands) }
     }
 
     public var enableiOSSimulators: Bool {
@@ -59,5 +59,9 @@ extension UserDefaults {
     @objc public dynamic var preferedTerminal: String? {
         get { string(forKey: Keys.preferedTerminal) }
         set { set(newValue, forKey: Keys.preferedTerminal) }
+    }
+
+    private func decoded<T: Decodable>(forKey key: String) -> T? {
+        data(forKey: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) }
     }
 }

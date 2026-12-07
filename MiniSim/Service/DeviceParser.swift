@@ -1,116 +1,76 @@
 import Foundation
 
-enum DeviceParserType {
-  case iosSimulator
-  case iosPhysical
-  case androidEmulator
-  case androidPhysical
-}
-
-protocol DeviceParser {
-  func parse(_ input: String) -> [Device]
-}
-
-class DeviceParserFactory {
-  func getParser(_ type: DeviceParserType) -> DeviceParser {
-    switch type {
-    case .iosSimulator:
-      return IOSSimulatorParser()
-    case .iosPhysical:
-      return IOSPhysicalDeviceParser()
-    case .androidEmulator:
-      return AndroidEmulatorParser()
-    case .androidPhysical:
-      return AndroidPhysicalDeviceParser()
+struct IOSSimulatorParser {
+  private struct SimctlOutput: Decodable {
+    struct Simulator: Decodable {
+      let name: String
+      let udid: String
+      let state: String
+      let deviceTypeIdentifier: String
     }
-  }
-}
 
-class IOSSimulatorParser: DeviceParser {
-  struct SimulatorDevice: Codable {
-    let name: String
-    let udid: String
-    let state: String
-    let deviceTypeIdentifier: String
-    let isAvailable: Bool
-  }
-
-  struct SimctlOutput: Codable {
-    let devices: [String: [SimulatorDevice]]
+    let devices: [String: [Simulator]]
   }
 
   func parse(_ input: String) -> [Device] {
-    guard let jsonData = input.data(using: .utf8) else { return [] }
-    guard let simctlOutput = try? JSONDecoder().decode(SimctlOutput.self, from: jsonData) else {
+    guard let output = try? JSONDecoder().decode(SimctlOutput.self, from: Data(input.utf8)) else {
       return []
     }
-
-    var devices: [Device] = []
-
-    for (runtimeIdentifier, simulatorDevices) in simctlOutput.devices {
-      let osVersion = parseOSVersion(from: runtimeIdentifier)
-
-      for simulator in simulatorDevices {
-        let deviceFamily = DeviceFamily(fromDeviceTypeIdentifier: simulator.deviceTypeIdentifier)
-
-        devices.append(
-          Device(
-            name: simulator.name,
-            version: osVersion,
-            identifier: simulator.udid,
-            booted: simulator.state == "Booted",
-            platform: .ios,
-            type: .virtual,
-            deviceFamily: deviceFamily
-          )
+    return output.devices.sorted { $0.key < $1.key }.flatMap { runtimeIdentifier, simulators in
+      let osVersion = Self.osVersion(fromRuntime: runtimeIdentifier)
+      return simulators.map { simulator in
+        Device(
+          name: simulator.name,
+          version: osVersion,
+          identifier: simulator.udid,
+          booted: simulator.state == "Booted",
+          platform: .ios,
+          type: .virtual,
+          deviceFamily: DeviceFamily(fromDeviceTypeIdentifier: simulator.deviceTypeIdentifier)
         )
       }
     }
-
-    return devices
   }
 
-  /// Parses OS version from runtime identifier.
-  /// Example: `com.apple.CoreSimulator.SimRuntime.iOS-18-5` -> `iOS 18.5`
-  private func parseOSVersion(from runtimeIdentifier: String) -> String {
-    let pattern = "com\\.apple\\.CoreSimulator\\.SimRuntime\\.(\\w+)-(\\d+)-(\\d+)"
-    guard let match = runtimeIdentifier.match(pattern).first, match.count >= 4 else {
-      return runtimeIdentifier
+  /// `com.apple.CoreSimulator.SimRuntime.iOS-18-5` -> `iOS 18.5`
+  private static func osVersion(fromRuntime identifier: String) -> String {
+    let pattern = #"com\.apple\.CoreSimulator\.SimRuntime\.(\w+)-(\d+)-(\d+)"#
+    guard let match = identifier.match(pattern).first, match.count >= 4 else {
+      return identifier
     }
-    let platform = match[1]
-    let major = match[2]
-    let minor = match[3]
-    return "\(platform) \(major).\(minor)"
+    return "\(match[1]) \(match[2]).\(match[3])"
   }
 }
 
-class IOSPhysicalDeviceParser: DeviceParser {
-  struct IOSPhysicalDevicesJson: Codable {
-    struct Info: Codable {
-      var outcome: String
+struct IOSPhysicalDeviceParser {
+  private struct DevicectlOutput: Decodable {
+    struct Info: Decodable {
+      let outcome: String
     }
 
-    struct DeviceProperties: Codable {
-      let name: String
-      let osVersionNumber: String
-    }
+    struct Entry: Decodable {
+      struct DeviceProperties: Decodable {
+        let name: String
+        let osVersionNumber: String
+      }
 
-    struct HardwareProperties: Codable {
-      let udid: String
-    }
+      struct HardwareProperties: Decodable {
+        let udid: String
+        /// `simulated` for simulators, which newer Xcode versions list too. Missing on older ones.
+        let reality: String?
+      }
 
-    struct ConnectionProperties: Codable {
-      let tunnelState: String
-    }
+      struct ConnectionProperties: Decodable {
+        let tunnelState: String
+      }
 
-    struct Device: Codable {
       let deviceProperties: DeviceProperties
       let hardwareProperties: HardwareProperties
       let connectionProperties: ConnectionProperties
     }
 
-    struct Result: Codable {
-      let devices: [Device]
+    struct Result: Decodable {
+      let devices: [Entry]
     }
 
     let info: Info
@@ -118,65 +78,59 @@ class IOSPhysicalDeviceParser: DeviceParser {
   }
 
   func parse(_ input: String) -> [Device] {
-    guard let jsonData = input.data(using: .utf8) else { return [] }
-    guard let jsonObject = try? JSONDecoder().decode(IOSPhysicalDevicesJson.self, from: jsonData) else { return [] }
+    guard let output = try? JSONDecoder().decode(DevicectlOutput.self, from: Data(input.utf8)),
+          output.info.outcome == "success" else {
+      return []
+    }
+    return output.result.devices
+      .filter { $0.hardwareProperties.reality != "simulated" }
+      .map { entry in
+        Device(
+          name: entry.deviceProperties.name,
+          version: entry.deviceProperties.osVersionNumber,
+          identifier: entry.hardwareProperties.udid,
+          booted: !["unavailable", "disconnected"].contains(entry.connectionProperties.tunnelState),
+          platform: .ios,
+          type: .physical
+        )
+      }
+  }
+}
 
-    guard jsonObject.info.outcome == "success" else { return [] }
-    return jsonObject.result.devices.map { jsonObjectDevice in
-      Device(
-        name: jsonObjectDevice.deviceProperties.name,
-        version: jsonObjectDevice.deviceProperties.osVersionNumber,
-        identifier: jsonObjectDevice.hardwareProperties.udid,
-        booted: !["unavailable", "disconnected"].contains(jsonObjectDevice.connectionProperties.tunnelState),
-        platform: .ios,
-        type: .physical
-      )
+struct AndroidEmulatorParser {
+  var adb: ADBProtocol.Type = ADB.self
+
+  func parse(_ input: String) -> [Device] {
+    let names = input.components(separatedBy: .newlines)
+      .filter { !$0.isEmpty && !$0.contains("Storing crashdata") }
+    guard !names.isEmpty else {
+      return []
+    }
+    let runningEmulators = (try? adb.runningEmulators()) ?? [:]
+    return names.map { name in
+      let serial = runningEmulators[name]
+      return Device(name: name, identifier: serial, booted: serial != nil, platform: .android, type: .virtual)
     }
   }
 }
 
-class AndroidEmulatorParser: DeviceParser {
-  let adb: ADBProtocol.Type
-
-  required init(adb: ADBProtocol.Type = ADB.self) {
-    self.adb = adb
-  }
-
+struct AndroidPhysicalDeviceParser {
+  /// Parses `adb devices -l` lines like `R58M123 device usb:1-1 product:x model:SM_A346E device:y`.
   func parse(_ input: String) -> [Device] {
-    let deviceNames = input.components(separatedBy: .newlines)
-    return deviceNames
-      .filter { !$0.isEmpty && !$0.contains("Storing crashdata") }
-      .compactMap { deviceName in
-        let adbId = try? adb.getAdbId(for: deviceName)
-        return Device(name: deviceName, identifier: adbId, booted: adbId != nil, platform: .android, type: .virtual)
-      }
-  }
-}
-
-class AndroidPhysicalDeviceParser: DeviceParser {
-  func parse(_ input: String) -> [Device] {
-    var splitted = input.components(separatedBy: "\n")
-    splitted.removeFirst() // removes 'List of devices attached'
-    let filtered = splitted.filter { !$0.contains("emulator") }
-
-    return filtered.compactMap { item -> Device? in
-      let serialNoIdx = 0
-      let modelNameIdx = 4
-      let components = item.components(separatedBy: .whitespaces).filter { !$0.isEmpty }
-      guard components.count > 4  else {
+    input.components(separatedBy: .newlines).compactMap { line in
+      let fields = line.split(whereSeparator: \.isWhitespace)
+      guard let serial = fields.first,
+            !serial.hasPrefix("emulator-"),
+            let model = fields.first(where: { $0.hasPrefix("model:") }) else {
         return nil
       }
-
-      let id = components[serialNoIdx]
-      let name = components[modelNameIdx].components(separatedBy: ":")[1]
-
       return Device(
-        name: name,
-        identifier: id,
+        name: String(model.dropFirst("model:".count)),
+        identifier: String(serial),
         booted: true,
         platform: .android,
         type: .physical
       )
     }
-}
+  }
 }

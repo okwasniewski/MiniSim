@@ -7,364 +7,175 @@
 
 import AppKit
 import KeyboardShortcuts
-import UserNotifications
 
-class Menu: NSMenu {
-    public let maxKeyEquivalent = 9
-    let actionExecutor = ActionExecutor()
+final class Menu: NSMenu {
+    private static let maxKeyEquivalents = 10
 
-    var devices: [Device] = [] {
-        didSet {
-            populateDevicesMenu(devices)
-            assignKeyEquivalents()
-        }
-        willSet {
-            let deviceNames = Set(devices.map { $0.displayName })
-            let updatedDeviceNames = Set(newValue.map { $0.displayName })
-            removeMenuItems(removedDevices: deviceNames.subtracting(updatedDeviceNames))
-        }
-    }
+    private let actionExecutor = ActionExecutor()
+    private let footerItems: [NSMenuItem]
+    private var devices: [Device] = []
+    private var customCommands: [Command] = []
 
-    required init(coder: NSCoder) {
-        super.init(coder: coder)
-    }
-
-    init() {
+    init(footerItems: [NSMenuItem]) {
+        self.footerItems = footerItems
         super.init(title: "MiniSim")
-        self.delegate = self
+        delegate = self
+        render()
     }
 
-    func populateDefaultMenu() {
-        var sections: [DeviceListSection] = []
+    @available(*, unavailable)
+    required init(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
 
-        sections.append(.iOSPhysical)
-        if UserDefaults.standard.enableiOSSimulators {
-            sections.append(.iOSVirtual)
+    func refreshDevices() {
+        let userDefaults = UserDefaults.standard
+        var platforms: [Platform] = []
+        if userDefaults.enableiOSSimulators {
+            platforms.append(.ios)
+        }
+        if userDefaults.enableAndroidEmulators && userDefaults.androidHome != nil {
+            platforms.append(.android)
         }
 
-        sections.append(.androidPhysical)
-        if UserDefaults.standard.enableAndroidEmulators {
-            sections.append(.androidVirtual)
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = Result { try DeviceDiscovery.devices(platforms: platforms) }
+            DispatchQueue.main.async {
+                switch result {
+                case .success(let devices):
+                    self.update(devices: devices, customCommands: UserDefaults.standard.commands)
+                case .failure(let error):
+                    NSAlert.showError(message: error.localizedDescription)
+                }
+            }
         }
+    }
 
-        if sections.isEmpty {
+    private func update(devices: [Device], customCommands: [Command]) {
+        // Rebuilding items while the menu is open closes any open submenu, so skip no-op updates.
+        guard devices != self.devices || customCommands != self.customCommands else {
             return
         }
+        self.devices = devices
+        self.customCommands = customCommands
+        render()
+    }
 
-        var menuItems: [NSMenuItem] = []
+    private func render() {
+        var items: [NSMenuItem] = []
+        var keyEquivalentIndex: [Platform: Int] = [:]
 
-        sections.forEach { section in
-            var menuItem: NSMenuItem
-            if #available(macOS 14.0, *) {
-                menuItem = NSMenuItem.sectionHeader(title: "")
-            } else {
-                menuItem = NSMenuItem()
+        for section in DeviceListSection.allCases {
+            let sectionDevices = devices.filter(section.contains).sorted { $0.name < $1.name }
+            guard !sectionDevices.isEmpty else {
+                continue
             }
-            menuItem.tag = section.rawValue
-            menuItem.title = section.title
-            menuItem.toolTip = section.title
-
-            menuItems.append(menuItem)
-            menuItems.append(NSMenuItem.separator())
-        }
-        self.items = menuItems
-    }
-
-    func updateDevicesList() {
-        let userDefaults = UserDefaults.standard
-        DeviceServiceFactory.getAllDevices(
-            android: userDefaults.enableAndroidEmulators && userDefaults.androidHome != nil,
-            iOS: userDefaults.enableiOSSimulators
-        ) { devices, error in
-            if let error {
-                NSAlert.showError(message: error.localizedDescription)
-                return
+            items.append(.header(section.title))
+            for device in sectionDevices {
+                let index = keyEquivalentIndex[device.platform, default: 0]
+                keyEquivalentIndex[device.platform] = index + 1
+                items.append(deviceItem(for: device, keyEquivalent: index < Self.maxKeyEquivalents ? "\(index)" : ""))
             }
-            self.devices = devices
+            items.append(.separator())
         }
+
+        self.items = items + footerItems
     }
 
-    private func getDeviceByName(name: String) -> Device? {
-        devices.first { $0.displayName == name }
+    private func deviceItem(for device: Device, keyEquivalent: String) -> NSMenuItem {
+        let item = NSMenuItem(
+            title: device.displayName,
+            action: #selector(deviceItemClick),
+            keyEquivalent: keyEquivalent
+        )
+        item.target = self
+        item.keyEquivalentModifierMask = device.platform == .android ? .option : .command
+        item.image = NSImage(systemSymbolName: device.iconName, accessibilityDescription: device.displayName)
+        item.state = device.booted ? .on : .off
+        item.representedObject = device
+        item.submenu = submenu(for: device)
+        return item
     }
 
-    private func removeMenuItems(removedDevices: Set<String>) {
-        self.items
-            .filter { removedDevices.contains($0.title) }
-            .forEach(safeRemoveItem)
-    }
+    func submenu(for device: Device) -> NSMenu {
+        let customActions = customCommands
+            .filter { $0.platform == device.platform }
+            .map(SubMenuAction.init(command:))
+        let groups = SubMenuItems.groups(platform: device.platform, deviceType: device.type)
+            + [SubMenuGroup(actions: customActions)]
 
-    @objc private func subMenuClick(_ sender: NSMenuItem) {
-      guard let tag = SubMenuItems.Tags(rawValue: sender.tag) else { return }
-      guard let device = getDeviceByName(name: sender.parent?.title ?? "") else { return }
-
-      let skipConfirmation = NSEvent.modifierFlags.contains(.shift)
-
-      actionExecutor.execute(
-        device: device,
-        commandTag: tag,
-        itemName: sender.title,
-        skipConfirmation: skipConfirmation
-      )
+        let submenu = NSMenu()
+        for group in groups {
+            let actions = group.actions.filter { $0.isVisible(deviceBooted: device.booted) }
+            guard !actions.isEmpty else {
+                continue
+            }
+            if !submenu.items.isEmpty {
+                submenu.addItem(.separator())
+            }
+            if let title = group.title {
+                submenu.addItem(.header(title))
+            }
+            for action in actions {
+                let item = NSMenuItem(title: action.title, action: #selector(subMenuClick), keyEquivalent: "")
+                item.target = self
+                item.tag = action.tag.rawValue
+                item.image = NSImage(systemSymbolName: action.symbol, accessibilityDescription: action.title)
+                item.toolTip = action.toolTip ?? action.title
+                item.representedObject = device
+                if action.isDestructive {
+                    item.attributedTitle = NSAttributedString(
+                        string: action.title,
+                        attributes: [.font: NSFont.menuFont(ofSize: 0), .foregroundColor: NSColor.systemRed]
+                    )
+                    item.image = item.image?.withSymbolConfiguration(.init(paletteColors: [.systemRed]))
+                }
+                submenu.addItem(item)
+            }
+        }
+        return submenu
     }
 
     @objc private func deviceItemClick(_ sender: NSMenuItem) {
-        guard let device = getDeviceByName(name: sender.title), device.type == .virtual else { return }
-
-        DispatchQueue.global().async {
-            if device.booted {
-                device.focus()
-                return
-            }
-            do {
-                try device.launch()
-            } catch {
-                NSAlert.showError(message: error.localizedDescription)
-            }
-        }
-    }
-
-    private func getKeyKequivalent(index: Int) -> String {
-        Character(UnicodeScalar(0x0030 + index)!).lowercased()
-    }
-
-    private func assignKeyEquivalents() {
-        let sections = DeviceListSection.allCases.map { $0.title }
-        let deviceItems = items.filter { !sections.contains($0.title) }
-        let iosDeviceNames = devices.filter { $0.platform == Platform.ios }.map { $0.displayName }
-        let androidDeviceNames = devices.filter { $0.platform == Platform.android }.map { $0.displayName }
-
-        let iosDevices = deviceItems.filter { iosDeviceNames.contains($0.title) }
-        let androidDevices = deviceItems.filter { androidDeviceNames.contains($0.title) }
-
-        assignKeyEquivalent(devices: iosDevices)
-        assignKeyEquivalent(devices: androidDevices)
-    }
-
-    private func assignKeyEquivalent(devices: [NSMenuItem]) {
-        for (index, item) in devices.enumerated() {
-            if index > maxKeyEquivalent {
-                item.keyEquivalent = ""
-                continue
-            }
-
-            let keyEquivalent = getKeyKequivalent(index: index)
-
-            if item.keyEquivalent == keyEquivalent {
-                continue
-            }
-
-            if self.items.contains(item) {
-                item.keyEquivalent = keyEquivalent
-            }
-        }
-    }
-
-    // MARK: Populate sections
-    private func populateDevicesMenu(_ devices: [Device]) {
-        let platformSections: [DeviceListSection] = sections
-        for section in platformSections {
-            let sectionDevices = filter(devices: devices, for: section)
-                .sorted { $0.name < $1.name }
-            let menuItems = sectionDevices.map { createMenuItem(for: $0) }
-            self.updateSection(with: menuItems, section: section)
-        }
-    }
-
-    var sections: [DeviceListSection] {
-        var sections: [DeviceListSection] = []
-
-        if UserDefaults.standard.enableAndroidEmulators {
-            sections.append(.androidVirtual)
-        }
-        sections.append(.androidPhysical)
-
-        if UserDefaults.standard.enableiOSSimulators {
-            sections.append(.iOSVirtual)
-        }
-        sections.append(.iOSPhysical)
-        return sections
-    }
-
-    private func filter(devices: [Device], for section: DeviceListSection) -> [Device] {
-      devices.filter { device in
-        switch section {
-        case .iOSPhysical:
-          return device.platform == .ios && device.type == .physical
-        case .iOSVirtual:
-          return device.platform == .ios && device.type == .virtual
-        case .androidPhysical:
-          return device.platform == .android && device.type == .physical
-        case .androidVirtual:
-          return device.platform == .android && device.type == .virtual
-        }
-      }
-    }
-
-    private func updateSection(with items: [NSMenuItem], section: DeviceListSection) {
-        guard let header = self.items.first(where: { $0.tag == section.rawValue }),
-              let startIndex = self.items.firstIndex(of: header) else {
+        guard let device = sender.representedObject as? Device, device.type == .virtual else {
             return
         }
-
-        let isEmpty = items.isEmpty
-        self.items[startIndex].isHidden = isEmpty
-        guard !isEmpty else { return }
-
-        for menuItem in items.reversed() {
-            if let itemIndex = self.items.firstIndex(where: { $0.title == menuItem.title }) {
-                self.replaceMenuItem(at: itemIndex, with: menuItem)
-                continue
-            }
-            self.safeInsertItem(menuItem, at: startIndex + 1)
-        }
+        device.launchOrFocus()
     }
 
-    private func createMenuItem(for device: Device) -> NSMenuItem {
-        let menuItem = NSMenuItem(
-            title: device.displayName,
-            action: #selector(deviceItemClick),
-            keyEquivalent: "",
-            type: device.platform == .ios ? .launchIOS : .launchAndroid,
-            deviceFamily: device.deviceFamily
-        )
-
-        menuItem.target = self
-        menuItem.keyEquivalentModifierMask = device.platform == .android ? [.option] : [.command]
-        menuItem.submenu = buildSubMenu(for: device)
-        menuItem.state = device.booted ? .on : .off
-        return menuItem
-    }
-
-    private func replaceMenuItem(at index: Int, with newItem: NSMenuItem) {
-        self.removeItem(at: index)
-        self.insertItem(newItem, at: index)
-    }
-
-    func buildSubMenu(for device: Device) -> NSMenu {
-        let subMenu = NSMenu()
-        let platform = device.platform
-        let deviceType = device.type
-        let callback = #selector(subMenuClick)
-        let actionsSubMenu = createActionsSubMenu(
-            for: SubMenuItems.items(platform: platform, deviceType: deviceType),
-            isDeviceBooted: device.booted,
-            callback: callback
-        )
-        let customCommandSubMenu = createCustomCommandsMenu(
-            for: platform,
-            isDeviceBooted: device.booted,
-            callback: callback
-        )
-        (actionsSubMenu + customCommandSubMenu).forEach { subMenu.addItem($0) }
-        return subMenu
-    }
-
-    func createActionsSubMenu(
-        for subMenuItems: [SubMenuItem],
-        isDeviceBooted: Bool,
-        callback: Selector
-    ) -> [NSMenuItem] {
-        var menuItems: [NSMenuItem] = []
-
-        subMenuItems.forEach { item in
-            if item is SubMenuItems.Separator {
-                menuItems.append(NSMenuItem.separator())
-                return
-            }
-
-            if let item = item as? SubMenuSectionItem {
-                if item.needBootedDevice && !isDeviceBooted {
-                    return
-                }
-                let menuItem = NSMenuItem(title: item.title, action: nil, keyEquivalent: "")
-                menuItem.isEnabled = false
-                menuItems.append(menuItem)
-                return
-            }
-
-            if let item = item as? SubMenuActionItem {
-                if item.needBootedDevice && !isDeviceBooted {
-                    return
-                }
-
-                if item.bootsDevice && isDeviceBooted {
-                    return
-                }
-
-                menuItems.append(NSMenuItem(menuItem: item, target: self, action: callback))
-                return
-            }
-        }
-
-        return normalizeSeparators(menuItems)
-    }
-
-    private func normalizeSeparators(_ items: [NSMenuItem]) -> [NSMenuItem] {
-        var normalized: [NSMenuItem] = []
-        var previousWasSeparator = true
-
-        for item in items {
-            if item.isSeparatorItem {
-                if previousWasSeparator {
-                    continue
-                }
-                normalized.append(item)
-                previousWasSeparator = true
-            } else {
-                normalized.append(item)
-                previousWasSeparator = false
-            }
-        }
-
-        while normalized.last?.isSeparatorItem == true {
-            normalized.removeLast()
-        }
-
-        return normalized
-    }
-
-    func createCustomCommandsMenu(for platform: Platform, isDeviceBooted: Bool, callback: Selector) -> [NSMenuItem] {
-        CustomCommandService.getCustomCommands(platform: platform)
-            .filter {  item in
-                if item.needBootedDevice && !isDeviceBooted {
-                    return false
-                }
-                if item.bootsDevice ?? false && isDeviceBooted {
-                    return false
-                }
-                return true
-            }
-            .map { NSMenuItem(command: $0, target: self, action: callback) }
-    }
-
-   private func safeInsertItem(_ item: NSMenuItem, at index: Int) {
-        guard !items.contains(where: { $0.title == item.title }),
-              index <= items.count else {
+    @objc private func subMenuClick(_ sender: NSMenuItem) {
+        guard let tag = SubMenuItems.Tags(rawValue: sender.tag),
+              let device = sender.representedObject as? Device else {
             return
         }
-
-        insertItem(item, at: index)
-    }
-
-    private func safeRemoveItem(_ item: NSMenuItem?) {
-        guard let item, items.contains(item) else {
-            return
-        }
-
-        removeItem(item)
+        actionExecutor.execute(
+            device: device,
+            commandTag: tag,
+            itemName: sender.title,
+            skipConfirmation: NSEvent.modifierFlags.contains(.shift)
+        )
     }
 }
 
 extension Menu: NSMenuDelegate {
     func menuWillOpen(_ menu: NSMenu) {
         NotificationCenter.default.post(name: .menuWillOpen, object: nil)
-        self.updateDevicesList()
+        refreshDevices()
         KeyboardShortcuts.disable(.toggleMiniSim)
     }
 
     func menuDidClose(_ menu: NSMenu) {
-        NotificationCenter.default.post(name: .menuDidClose, object: nil)
         KeyboardShortcuts.enable(.toggleMiniSim)
+    }
+}
+
+private extension NSMenuItem {
+    static func header(_ title: String) -> NSMenuItem {
+        if #available(macOS 14.0, *) {
+            return .sectionHeader(title: title)
+        }
+        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        item.isEnabled = false
+        return item
     }
 }

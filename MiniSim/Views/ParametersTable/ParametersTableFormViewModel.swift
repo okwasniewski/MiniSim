@@ -13,32 +13,26 @@ extension ParametersTableForm {
         @Published var command = ""
         @Published var enabled = true
 
-        var allParameters: [Parameter] = []
-        var isUpdating = false
-
-        func onAppear(title: String = "", command: String = "", enabled: Bool = true) {
-            self.title = title
-            self.command = command
-            self.enabled = enabled
-        }
-
-        func onAppear(allCommands: [Parameter], isUpdating: Bool = false) {
-            self.allParameters = allCommands
-            self.isUpdating = isUpdating
-        }
+        private var id = UUID()
+        private var takenTitles: Set<String> = []
 
         var disableForm: Bool {
-            let containsParam = allParameters
-                .map { $0.title.lowercased() }
-                .contains { $0 == title.lowercased() }
-            let hasDuplicatedName = !isUpdating && containsParam
-            return title.isEmpty || command.isEmpty || hasDuplicatedName
+            title.isEmpty || command.isEmpty || takenTitles.contains(title.lowercased())
         }
 
-        func clearForm() {
-            title = ""
-            command = ""
-            enabled = true
+        var result: Parameter {
+            Parameter(id: id, title: title, command: command, enabled: enabled)
+        }
+
+        func load(_ existing: Parameter?, allParameters: [Parameter]) {
+            takenTitles = Set(allParameters.filter { $0.id != existing?.id }.map { $0.title.lowercased() })
+            guard let existing else {
+                return
+            }
+            id = existing.id
+            title = existing.title
+            command = existing.command
+            enabled = existing.enabled
         }
     }
 }

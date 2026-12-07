@@ -24,17 +24,10 @@ class AccessibilityElementTests: XCTestCase {
         XCTAssertFalse(result == .success, "Action should not succeed on mock element")
     }
 
-    func testSetAttribute() {
-        // Again, this is tricky to test without mocking AXUIElementSetAttributeValue
-        // This test just ensures the method doesn't crash
-        accessibilityElement.setAttribute(key: "AXFocused", value: true as CFBoolean)
-        // We can't easily verify the result, but we can at least check that it doesn't crash
-    }
-
     func testForceFocus() {
         let expectation = self.expectation(description: "Force focus completed")
 
-        shellStub.mockedExecute = { _, _, _ in
+        shellStub.mockedExecute = { _, _ in
           expectation.fulfill()
           return ""
         }

@@ -26,20 +26,12 @@ class Onboarding: NSObject {
         window.isOpaque = false
         window.titlebarAppearsTransparent = true
 
-        initializeListeners()
-    }
-
-    private func initializeListeners() {
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(menuWillOpen),
             name: .menuWillOpen,
             object: nil
         )
-    }
-
-    deinit {
-        NotificationCenter.default.removeObserver(self, name: .menuWillOpen, object: nil)
     }
 
     @objc private func menuWillOpen() {
